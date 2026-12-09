@@ -9,6 +9,9 @@ on:
       - "pubspec.yaml"
       - ".github/workflows/build-android.yml"
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -30,3 +33,11 @@ jobs:
         with:
           name: daftar-debts-apk
           path: build/app/outputs/flutter-apk/*.apk
+      - name: Publish release
+        if: github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0
+          name: دفتر الديون — أول نسخة
+          body: أول نسخة أندرويد جاهزة للتجربة
+          files: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
