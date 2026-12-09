@@ -1,5 +1,5 @@
 name: daftar_debts
-description: "Daftar — easy and modern debt notebook for grocery shop owners, with daily email backup and reminders."
+description: "دفتر الديون — تطبيق ديون عربي سهل لصاحب البقالة، يشتغل بدون إنترنت مع نسخ احتياطي يومي إلى Google Drive الساعة 1 ليلًا."
 publish_to: "none"
 version: 0.1.0+1
 
@@ -13,16 +13,14 @@ dependencies:
     sdk: flutter
   cupertino_icons: ^1.0.8
   flutter_riverpod: ^2.5.1
-  firebase_core: ^3.6.0
-  firebase_auth: ^5.3.1
-  google_sign_in: ^6.2.1
-  cloud_firestore: ^5.4.4
   hive_flutter: ^1.1.0
+  google_sign_in: ^6.2.1
+  googleapis: ^13.2.0
+  googleapis_auth: ^1.6.0
   flutter_local_notifications: ^17.2.3
   workmanager: ^0.5.2
   pdf: ^3.11.1
   printing: ^5.13.2
-  excel: ^4.0.6
   share_plus: ^10.0.2
   url_launcher: ^6.3.0
   intl: ^0.19.0
@@ -34,3 +32,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/logo.png
