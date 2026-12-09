@@ -1,0 +1,32 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "pubspec.yaml"
+      - ".github/workflows/build-android.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Create Android platform files
+        run: |
+          flutter create --org com.issa --project-name daftar_debts --platforms=android .
+          git checkout -- lib pubspec.yaml assets || true
+      - name: Get packages
+        run: flutter pub get
+      - name: Build release APK (split per ABI)
+        run: flutter build apk --release --split-per-abi
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: daftar-debts-apk
+          path: build/app/outputs/flutter-apk/*.apk
