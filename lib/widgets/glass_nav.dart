@@ -32,7 +32,7 @@ class GlassNav extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(30),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               decoration: BoxDecoration(
@@ -45,7 +45,7 @@ class GlassNav extends StatelessWidget {
                 boxShadow: [
                   BoxShadow(
                     color: daftarDeepOrange.withValues(alpha: 0.18),
-                    blurRadius: 24,
+                    blurRadius: 14,
                     offset: const Offset(0, 8),
                   ),
                 ],
