@@ -7,6 +7,7 @@ import '../services/sms_service.dart';
 import '../services/update_service.dart';
 import '../widgets/backup_countdown_card.dart';
 import '../widgets/menu_actions.dart';
+import 'backup_list_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
@@ -17,12 +18,6 @@ class SettingsScreen extends StatelessWidget {
 
   final List<Customer> customers;
   final Future<void> Function(List<Customer>) onImport;
-
-  Future<void> _import(BuildContext context) => showImportDialog(
-        context,
-        customers: customers,
-        onImport: onImport,
-      );
 
   Future<void> _feedback(BuildContext context) =>
       showFeedbackDialog(context);
@@ -89,11 +84,16 @@ class SettingsScreen extends StatelessWidget {
                     manual: true);
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text(r.ok
-                          ? 'حُفظت النسخة ${r.fileName}'
-                              '${r.localPath != null ? '\n${r.localPath}' : ''}'
-                              '${r.driveUploaded ? '\nورُفعت إلى Google Drive/ديون ☁️' : ''}'
-                          : 'تعذر حفظ النسخة — جرّب التصدير بالمشاركة')));
+                    duration: Duration(seconds: r.driveUploaded ? 4 : 10),
+                    content: Text(r.driveUploaded
+                        ? 'حُفظت النسخة ${r.fileName}'
+                            '${r.localPath != null ? '\n${r.localPath}' : ''}'
+                            '\nورُفعت إلى Google Drive/ديون ☁️'
+                        : '⚠️ لم يُحفظ في Google Drive'
+                            '${r.localPath != null ? '\nحُفظ داخل الجهاز فقط: ${r.localPath}' : ''}'
+                            '\nالسبب: ${r.driveReason ?? 'تعذر الرفع إلى Google Drive.'}'
+                            '${r.driveAction == null ? '' : '\n${r.driveAction}'}'),
+                  ));
                 }
               },
             ),
@@ -101,8 +101,16 @@ class SettingsScreen extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.download_outlined),
               title: const Text('استرجاع قاعدة البيانات'),
-              subtitle: const Text('لصق نص نسخة سابقة لاسترجاع البيانات'),
-              onTap: () => _import(context),
+              subtitle: const Text('اختر ملف نسخة من الجهاز أو Drive لاسترجاعه'),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => BackupListScreen(
+                    customers: customers,
+                    onImport: onImport,
+                  ),
+                ),
+              ),
             ),
           ]),
         ),

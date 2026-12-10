@@ -4,6 +4,7 @@ import '../services/backup_service.dart';
 import '../services/drive_service.dart';
 import '../widgets/backup_countdown_card.dart';
 import '../widgets/customer_dialogs.dart';
+import 'backup_list_screen.dart';
 
 /// جوجل درايف والنسخ المؤرخ: ربط حساب صاحب المحل، حفظ الآن
 /// في DB/ديون داخل الجهاز ورفع لنفس الملف إلى Drive/ديون، واسترجاع.
@@ -19,6 +20,7 @@ class _DriveScreenState extends State<DriveScreen> {
   String? _email;
   String _localDir = 'DB/ديون';
   DateTime? _lastBackup;
+  DriveBackupStatus? _driveStatus;
   bool _busy = false;
 
   @override
@@ -31,19 +33,40 @@ class _DriveScreenState extends State<DriveScreen> {
     final user = await DriveService.currentUser();
     final dir = await BackupService.localDirLabel();
     final last = await BackupService.lastBackupAt();
+    final driveStatus = await BackupService.lastDriveStatus();
     if (mounted) {
       setState(() {
         _email = user?.email;
         _localDir = dir;
         _lastBackup = last;
+        _driveStatus = driveStatus;
       });
     }
   }
 
-  void _msg(String text) {
+  void _msg(String text, {bool long = false}) {
     if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(text)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(text),
+        duration: Duration(seconds: long ? 10 : 4),
+      ));
+    }
+  }
+
+  /// يربط الحساب أولًا إن لزم، ثم يفتح مجلد «ديون» نفسه في Drive
+  /// ليرى صاحب المحل مجلدات التاريخ واليوم وملفات النسخ مباشرة.
+  Future<void> _openDriveFolder() async {
+    setState(() => _busy = true);
+    final r = await DriveService.openBackupFolder();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    await _refresh();
+    if (!r.ok) {
+      _msg(
+        'لم يُفتح Google Drive\n${r.reason ?? ''}'
+        '${r.action == null ? '' : '\n${r.action}'}',
+        long: true,
+      );
     }
   }
 
@@ -65,11 +88,20 @@ class _DriveScreenState extends State<DriveScreen> {
         interactiveDrive: true, requestPermission: true, manual: true);
     setState(() => _busy = false);
     await _refresh();
-    _msg(r.ok
-        ? 'حُفظت النسخة ${r.fileName}'
-            '${r.localPath != null ? '\n${r.localPath}' : ''}'
-            '${r.driveUploaded ? '\nورُفعت إلى Google Drive/ديون ☁️' : '\nلم تُرفع إلى Drive (غير مربوط)'}'
-        : 'تعذر حفظ النسخة');
+    if (r.driveUploaded) {
+      _msg('حُفظت النسخة ${r.fileName}'
+          '${r.localPath != null ? '\n${r.localPath}' : ''}'
+          '\nورُفعت إلى Google Drive/ديون ☁️');
+    } else {
+      // لا نكتفي بقول «حُفظت»؛ فشل Drive يظهر بعنوانه وسببه وإرشاده.
+      _msg(
+        '⚠️ لم يُحفظ في Google Drive'
+        '${r.localPath != null ? '\nحُفظ داخل الجهاز فقط: ${r.localPath}' : ''}'
+        '\nالسبب: ${r.driveReason ?? 'تعذر الرفع إلى Google Drive.'}'
+        '${r.driveAction == null ? '' : '\n${r.driveAction}'}',
+        long: true,
+      );
+    }
   }
 
   Future<void> _restore({required bool fromDrive}) async {
@@ -81,9 +113,23 @@ class _DriveScreenState extends State<DriveScreen> {
         confirmLabel: 'استرجاع');
     if (!sure) return;
     setState(() => _busy = true);
-    final restored = fromDrive
-        ? await BackupService.restoreFromDrive()
-        : await BackupService.restoreLatestLocal();
+    // أحدث ملف يمر بنفس طريق الضغط على ملف: نسخة أمان ثم
+    // استبدال كامل وإشعار نجاح/فشل.
+    RestoreResult? result;
+    if (fromDrive) {
+      final listed = await BackupService.driveBackups();
+      if (listed.files.isNotEmpty) {
+        result = await BackupService.restoreDriveFile(
+            listed.files.first, widget.customers);
+      }
+    } else {
+      final files = await BackupService.localBackups();
+      if (files.isNotEmpty) {
+        result = await BackupService.restoreLocalFile(
+            files.first, widget.customers);
+      }
+    }
+    final restored = result?.customers;
     setState(() => _busy = false);
     if (restored == null) {
       _msg(fromDrive
@@ -159,6 +205,74 @@ class _DriveScreenState extends State<DriveScreen> {
               ),
             ),
           ),
+          if (_driveStatus != null && !_driveStatus!.uploaded) ...[
+            const SizedBox(height: 14),
+            Card(
+              color: Theme.of(context).colorScheme.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(children: [
+                      Icon(Icons.cloud_off_outlined),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text('⚠️ لم يُحفظ في Google Drive',
+                            style: TextStyle(
+                                fontSize: 17, fontWeight: FontWeight.w900)),
+                      ),
+                    ]),
+                    const SizedBox(height: 8),
+                    Text(
+                      'آخر محاولة: ${_driveStatus!.at}\n'
+                      'السبب: ${_driveStatus!.reason ?? 'تعذر رفع النسخة إلى Google Drive.'}'
+                      '${_driveStatus!.action == null ? '' : '\n${_driveStatus!.action}'}',
+                      style: const TextStyle(height: 1.6),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(spacing: 10, runSpacing: 10, children: [
+                      FilledButton.icon(
+                        onPressed: _busy ? null : _backupNow,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('إعادة المحاولة الآن'),
+                      ),
+                      if (_email == null)
+                        OutlinedButton.icon(
+                          onPressed: _busy ? null : _connect,
+                          icon: const Icon(Icons.link_rounded),
+                          label: const Text('ربط الحساب'),
+                        ),
+                    ]),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            height: 56,
+            child: OutlinedButton.icon(
+              onPressed: _busy ? null : _openDriveFolder,
+              icon: const Icon(Icons.folder_open_outlined, size: 26),
+              label: Text(
+                _email == null
+                    ? 'ربط الحساب وفتح ملفات Google Drive'
+                    : 'فتح ملفات النسخ في Google Drive',
+                style:
+                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text(
+              'يفتح مجلد «ديون» في حساب صاحب المحل مباشرة، '
+              'وداخله مجلد لكل تاريخ ويوم وملفات النسخ مرتبة.',
+              style: TextStyle(color: Colors.grey, fontSize: 12.5, height: 1.6),
+            ),
+          ),
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
@@ -180,6 +294,22 @@ class _DriveScreenState extends State<DriveScreen> {
               'ويصلك إشعار عند البدء والانتهاء.',
               style: TextStyle(color: Colors.grey, fontSize: 12.5, height: 1.6),
             ),
+          ),
+          const SizedBox(height: 10),
+          FilledButton.tonalIcon(
+            onPressed: _busy
+                ? null
+                : () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => BackupListScreen(
+                          customers: widget.customers,
+                          onImport: widget.onImport,
+                        ),
+                      ),
+                    ),
+            icon: const Icon(Icons.folder_open_outlined),
+            label: const Text('ملفات قاعدة البيانات — اختر نسخة لاسترجاعها'),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(

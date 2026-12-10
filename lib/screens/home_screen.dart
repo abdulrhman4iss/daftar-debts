@@ -7,6 +7,7 @@ import '../app/format.dart';
 import '../app/theme.dart';
 import '../models/customer.dart';
 import '../services/backup_service.dart';
+import '../services/drive_service.dart';
 import '../services/sms_service.dart';
 import '../services/store.dart';
 import '../services/update_service.dart';
@@ -18,6 +19,7 @@ import 'customer_screen.dart';
 import 'customers_screen.dart';
 import 'dashboard_screen.dart';
 import 'drive_screen.dart';
+import 'backup_list_screen.dart';
 import 'recurring_screen.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
@@ -437,22 +439,32 @@ class _HomeScreenState extends State<HomeScreen> {
                             manual: true);
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                              content: Text(r.ok
-                                  ? 'حُفظت النسخة ${r.fileName}'
-                                      '${r.localPath != null ? '\n${r.localPath}' : ''}'
-                                      '${r.driveUploaded ? '\nورُفعت إلى Google Drive/ديون ☁️' : ''}'
-                                  : 'تعذر حفظ النسخة')));
+                            duration:
+                                Duration(seconds: r.driveUploaded ? 4 : 10),
+                            content: Text(r.driveUploaded
+                                ? 'حُفظت النسخة ${r.fileName}'
+                                    '${r.localPath != null ? '\n${r.localPath}' : ''}'
+                                    '\nورُفعت إلى Google Drive/ديون ☁️'
+                                : '⚠️ لم يُحفظ في Google Drive'
+                                    '${r.localPath != null ? '\nحُفظ داخل الجهاز فقط: ${r.localPath}' : ''}'
+                                    '\nالسبب: ${r.driveReason ?? 'تعذر الرفع إلى Google Drive.'}'
+                                    '${r.driveAction == null ? '' : '\n${r.driveAction}'}'),
+                          ));
                         }
                       }),
                       tile(Icons.cloud_download_outlined,
                           'استرجاع قاعدة البيانات', () {
-                        showImportDialog(
+                        Navigator.push(
                           context,
-                          customers: customers,
-                          onImport: (restored) async {
-                            setState(() => customers = restored);
-                            await _save();
-                          },
+                          MaterialPageRoute(
+                            builder: (_) => BackupListScreen(
+                              customers: customers,
+                              onImport: (restored) async {
+                                setState(() => customers = restored);
+                                await _save();
+                              },
+                            ),
+                          ),
                         );
                       }),
                       tile(Icons.cloud_outlined, 'جوجل درايف', () {
@@ -469,6 +481,18 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                           ),
                         );
+                      }),
+                      tile(Icons.folder_open_outlined,
+                          'فتح ملفات Google Drive', () async {
+                        final r = await DriveService.openBackupFolder();
+                        if (!r.ok && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            duration: const Duration(seconds: 10),
+                            content: Text('لم يُفتح Google Drive\n'
+                                '${r.reason ?? ''}'
+                                '${r.action == null ? '' : '\n${r.action}'}'),
+                          ));
+                        }
                       }),
                       section('البرنامج'),
                       tile(Icons.settings_rounded, 'إعدادات', () => _goTo(3)),

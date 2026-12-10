@@ -14,6 +14,8 @@ class NotificationService {
   static const _reminderId = 1001;
   static const _startingId = 1002;
   static const _resultId = 1003;
+  static const _driveFailureId = 1004;
+  static const _restoreId = 1005;
 
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -81,8 +83,11 @@ class NotificationService {
         iOS: const DarwinNotificationDetails(),
       );
 
-  static Future<void> _show(int id, String title, String body) async {
-    if (!await isEnabled()) return;
+  static Future<void> _show(int id, String title, String body,
+      {bool force = false}) async {
+    // فشل Drive تنبيه مهم لا يمر بصمت حتى لو أوقف صاحب المحل
+    // إشعارات النسخ العادية؛ يبقى خاضعًا لإذن إشعارات النظام.
+    if (!force && !await isEnabled()) return;
     await init();
     if (!_initialized) return;
     try {
@@ -135,8 +140,6 @@ class NotificationService {
     final where = [
       if (localPath != null) 'داخل الجهاز: $localPath',
       if (driveUploaded) 'ورُفعت إلى Google Drive/ديون ☁️',
-      if (localPath != null && !driveUploaded)
-        'لم تُرفع إلى Drive (الحساب غير مربوط أو لا إنترنت)',
     ].join('\n');
     return _show(
       _resultId,
@@ -145,10 +148,55 @@ class NotificationService {
     );
   }
 
+  /// إشعار مستقل وواضح عند حفظ النسخة محليًا وفشل رفعها إلى Drive،
+  /// أو عند فشل الرفع لأي سبب. لا يُستبدل بإشعار نجاح مضلل.
+  static Future<void> driveBackupFailed({
+    required String fileName,
+    String? localPath,
+    String? reason,
+    String? action,
+  }) {
+    final lines = [
+      'الملف: $fileName',
+      if (localPath != null) 'حُفظ داخل الجهاز في: $localPath',
+      if (localPath == null) 'لم تكتمل النسخة داخل الجهاز أيضًا.',
+      'السبب: ${reason ?? 'تعذر رفع النسخة إلى Google Drive.'}',
+      action ??
+          'افتح صفحة جوجل درايف في التطبيق، اربط حساب صاحب المحل '
+              'أو تحقق من الإنترنت، ثم اضغط «اعمل نسخة احتياطية الآن».',
+    ];
+    return _show(
+      _driveFailureId,
+      '⚠️ لم يُحفظ في Google Drive',
+      lines.join('\n'),
+      force: true,
+    );
+  }
+
   static Future<void> backupFailed() => _show(
         _resultId,
         '⚠️ تعذر النسخ الاحتياطي',
         'لم تُحفظ النسخة هذه المرة. افتح التطبيق وجرّب '
             '«اعمل نسخة احتياطية الآن» من صفحة جوجل درايف.',
+      );
+
+  static Future<void> restoreSucceeded(String fileName,
+          {required int customersCount, String? safetyPath}) =>
+      _show(
+        _restoreId,
+        '✅ تم استرجاع النسخة الاحتياطية',
+        'صار محتوى التطبيق كاملًا كما في الملف: $fileName\n'
+            'الزبائن الآن: $customersCount'
+            '${safetyPath == null ? '' : '\nنسخة أمان من حالتك قبل الاسترجاع: $safetyPath'}',
+        force: true,
+      );
+
+  static Future<void> restoreFailed(String fileName, {String? reason}) =>
+      _show(
+        _restoreId,
+        '⚠️ تعذر استرجاع النسخة الاحتياطية',
+        'لم يتغير محتوى التطبيق. الملف: $fileName'
+            '${reason == null ? '' : '\nالسبب: $reason'}',
+        force: true,
       );
 }

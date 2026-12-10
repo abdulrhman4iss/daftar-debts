@@ -7,5 +7,14 @@ class NotificationService {
   static Future<void> backupStarting({bool manual = false}) async {}
   static Future<void> backupSucceeded(String fileName,
       {String? localPath, bool driveUploaded = false}) async {}
+  static Future<void> driveBackupFailed({
+    required String fileName,
+    String? localPath,
+    String? reason,
+    String? action,
+  }) async {}
   static Future<void> backupFailed() async {}
+  static Future<void> restoreSucceeded(String fileName,
+      {required int customersCount, String? safetyPath}) async {}
+  static Future<void> restoreFailed(String fileName, {String? reason}) async {}
 }
