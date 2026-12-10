@@ -1,14 +1,24 @@
+import 'dart:ui';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../app/format.dart';
 import '../app/theme.dart';
 import '../models/customer.dart';
 import '../services/backup_service.dart';
 import '../services/store.dart';
 import '../services/update_service.dart';
 import '../widgets/customer_dialogs.dart';
+import '../widgets/entry_dialog.dart';
 import '../widgets/glass_nav.dart';
+import '../widgets/menu_actions.dart';
 import 'customer_screen.dart';
 import 'customers_screen.dart';
 import 'dashboard_screen.dart';
+import 'drive_screen.dart';
+import 'recurring_screen.dart';
+import 'reports_screen.dart';
 import 'settings_screen.dart';
 import 'stats_screen.dart';
 
@@ -85,6 +95,85 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() => customers.add(c));
       _save();
     });
+  }
+
+
+  Future<void> _quickAddAmount() async {
+    if (customers.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('أضف زبونًا أولًا ثم أضف مبلغًا له')),
+      );
+      await _addCustomer();
+      return;
+    }
+    final sorted = [...customers]..sort((a, b) => a.name.compareTo(b.name));
+    final customer = await showModalBottomSheet<Customer>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
+            child: Text('إضافة مبلغ — اختر الزبون',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          ),
+          Flexible(
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: sorted.length,
+              itemBuilder: (_, i) => ListTile(
+                leading: const Icon(Icons.person_outline,
+                    color: daftarDeepOrange),
+                title: Text(sorted[i].name,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('الباقي عليه: ${fmt(sorted[i].balance)}'),
+                onTap: () => Navigator.pop(ctx, sorted[i]),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+    if (customer == null || !mounted) return;
+    final entry = await showEntryDialog(context,
+        allowTypeChoice: true, customerName: customer.name);
+    if (entry != null) {
+      setState(() => customer.entries.add(entry));
+      HapticFeedback.lightImpact();
+      await _save();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تمت إضافة المبلغ إلى ${customer.name} ✅')),
+        );
+      }
+    }
+  }
+
+  void _openReport(ReportKind kind) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ReportsScreen(customers: customers, kind: kind),
+      ),
+    );
+  }
+
+  Future<void> _exitApp() async {
+    final sure = await confirmDialog(
+      context,
+      title: 'خروج؟',
+      message: 'بياناتك محفوظة على الجهاز، تقدر ترجع أي وقت.',
+      confirmLabel: 'خروج',
+    );
+    if (!sure || !mounted) return;
+    if (kIsWeb) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('على الموقع: أغلق الصفحة للخروج')),
+      );
+    } else {
+      await SystemNavigator.pop();
+    }
   }
 
   @override
@@ -169,56 +258,205 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _drawer(BuildContext context) {
-    Widget tile(IconData icon, String label, VoidCallback onTap) => ListTile(
-          leading: Icon(icon, color: daftarDeepOrange),
-          title: Text(label,
-              style: const TextStyle(fontWeight: FontWeight.w700)),
-          onTap: () {
-            Navigator.pop(context);
-            onTap();
-          },
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    Widget tile(IconData icon, String label, VoidCallback onTap) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+        child: Material(
+          color: (dark ? Colors.white : Colors.white)
+              .withValues(alpha: dark ? 0.07 : 0.55),
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () {
+              Navigator.pop(context);
+              onTap();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFF9800), daftarDeepOrange],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: Colors.white, size: 19),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(label,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 15)),
+                ),
+                Icon(Icons.chevron_left_rounded,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withValues(alpha: 0.45)),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget section(String label) => Padding(
+          padding: const EdgeInsets.fromLTRB(22, 16, 22, 6),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(label,
+                style: TextStyle(
+                    color: daftarDeepOrange,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13)),
+          ),
         );
+
     return Drawer(
-      child: SafeArea(
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-            child: Row(children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Image.asset('assets/logo.png',
-                    width: 54, height: 54, fit: BoxFit.cover),
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      width: 330,
+      child: ClipRRect(
+        borderRadius:
+            const BorderRadius.horizontal(left: Radius.circular(32)),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: dark
+                    ? [
+                        const Color(0xFF2A1B10).withValues(alpha: 0.88),
+                        const Color(0xFF14100D).withValues(alpha: 0.92),
+                      ]
+                    : [
+                        const Color(0xFFFFE3C2).withValues(alpha: 0.82),
+                        const Color(0xFFFFFBF5).withValues(alpha: 0.88),
+                      ],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
               ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('دفتر الديون',
-                        style: TextStyle(
-                            fontSize: 20, fontWeight: FontWeight.w900)),
-                    Text('ديون المحل في جيبك',
-                        style: TextStyle(color: Colors.grey, fontSize: 13)),
-                  ],
+              border: Border(
+                left: BorderSide(
+                  color: Colors.white.withValues(alpha: dark ? 0.14 : 0.65),
                 ),
               ),
-            ]),
+            ),
+            child: SafeArea(
+              child: Column(children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
+                  child: Row(children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: Image.asset('assets/logo.png',
+                          width: 58, height: 58, fit: BoxFit.cover),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('دفتر الديون',
+                              style: TextStyle(
+                                  fontSize: 21, fontWeight: FontWeight.w900)),
+                          Text('ديون المحل في جيبك',
+                              style:
+                                  TextStyle(color: Colors.grey, fontSize: 13)),
+                        ],
+                      ),
+                    ),
+                  ]),
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    children: [
+                      section('الرئيسية'),
+                      tile(Icons.home_rounded, 'الرئيسية', () => _goTo(0)),
+                      tile(Icons.people_rounded, 'الزبائن', () => _goTo(1)),
+                      tile(Icons.add_circle_rounded, 'إضافة مبلغ',
+                          _quickAddAmount),
+                      section('التقارير'),
+                      tile(
+                          Icons.summarize_outlined,
+                          'تقرير - إجمالي المبالغ',
+                          () => _openReport(ReportKind.totals)),
+                      tile(
+                          Icons.receipt_long_outlined,
+                          'تقرير - تفاصيل كل المبالغ',
+                          () => _openReport(ReportKind.details)),
+                      tile(
+                          Icons.calendar_month_outlined,
+                          'تقرير - إجمالي المبالغ شهريًا',
+                          () => _openReport(ReportKind.monthly)),
+                      tile(
+                          Icons.category_outlined,
+                          'تقرير - إجمالي التصنيفات',
+                          () => _openReport(ReportKind.categories)),
+                      tile(
+                          Icons.swap_horiz_rounded,
+                          'تقرير - حركة الحسابات',
+                          () => _openReport(ReportKind.accounts)),
+                      tile(Icons.autorenew_rounded, 'التكرار التلقائي', () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => RecurringScreen(
+                                customers: customers, onChanged: _save),
+                          ),
+                        ).then((_) {
+                          if (mounted) setState(() {});
+                        });
+                      }),
+                      section('النسخ الاحتياطي'),
+                      tile(Icons.cloud_upload_outlined, 'حفظ نسخة احتياطية',
+                          () => BackupService.exportBackup(customers)),
+                      tile(Icons.cloud_download_outlined,
+                          'استرجاع قاعدة البيانات', () {
+                        showImportDialog(
+                          context,
+                          customers: customers,
+                          onImport: (restored) async {
+                            setState(() => customers = restored);
+                            await _save();
+                          },
+                        );
+                      }),
+                      tile(Icons.cloud_outlined, 'جوجل درايف', () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                DriveScreen(customers: customers),
+                          ),
+                        );
+                      }),
+                      section('البرنامج'),
+                      tile(Icons.settings_rounded, 'إعدادات', () => _goTo(3)),
+                      tile(Icons.support_agent_outlined, 'للتواصل والدعم',
+                          () => showFeedbackDialog(context)),
+                      tile(Icons.info_outline_rounded, 'حول البرنامج',
+                          () => showAboutDaftar(context)),
+                      tile(Icons.share_outlined, 'مشاركة البرنامج', shareApp),
+                      tile(Icons.exit_to_app_rounded, 'خروج', _exitApp),
+                    ],
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(18, 4, 18, 16),
+                  child: Text('© issa • نسخة 0.2.1',
+                      style: TextStyle(color: Colors.grey, fontSize: 12)),
+                ),
+              ]),
+            ),
           ),
-          const Divider(),
-          tile(Icons.home_rounded, 'الرئيسية', () => _goTo(0)),
-          tile(Icons.people_rounded, 'الزبائن', () => _goTo(1)),
-          tile(Icons.bar_chart_rounded, 'الإحصائيات', () => _goTo(2)),
-          tile(Icons.cloud_upload_outlined, 'النسخ الاحتياطي الآن',
-              () => BackupService.exportBackup(customers)),
-          tile(Icons.settings_rounded, 'الإعدادات والملاحظات',
-              () => _goTo(3)),
-          const Spacer(),
-          const Padding(
-            padding: EdgeInsets.all(18),
-            child: Text('© issa • نسخة 0.2.0',
-                style: TextStyle(color: Colors.grey, fontSize: 12)),
-          ),
-        ]),
+        ),
       ),
     );
   }
