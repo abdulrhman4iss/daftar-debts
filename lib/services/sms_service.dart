@@ -141,23 +141,19 @@ class SmsService {
     return _send(customer.phone, message);
   }
 
-  /// رسالة عند إضافة دين أو دفعة: المبلغ والرصيد المتبقي.
+  /// رسالة قصيرة جدًا (أقل من 70 حرفًا) حتى تبقى SMS واحدة
+  /// ولا تأكل رصيد Yemennet: بدون تاريخ أو ملاحظة أو زخارف.
   static Future<SmsResult> notifyEntry(
       BuildContext context, Customer c, Entry e) {
-    final kind = e.isDebt ? 'دين جديد' : 'دفعة مستلمة';
-    final msg = 'أهلًا ${c.name}، تم تسجيل $kind بمبلغ ${fmt(e.amount)} '
-        'في دفتر الديون بتاريخ ${dateFormat.format(e.date)}.'
-        '${e.note.isEmpty ? '' : ' (${e.note})'} '
-        'المبلغ المتبقي عليك الآن: ${fmt(c.balance)}. شكرًا لتعاملك معنا.';
+    final kind = e.isDebt ? 'دين جديد' : 'دفعة';
+    final msg = '$kind: ${fmt(e.amount)}، المتبقي: ${fmt(c.balance)}. شكرًا';
     return _sendWithConfirm(context, c, msg);
   }
 
-  /// رسالة ترحيب عند إضافة زبون جديد برقمه.
+  /// ترحيب قصير عند إضافة زبون جديد برقمه.
   static Future<SmsResult> notifyNewCustomer(
       BuildContext context, Customer c) {
-    final msg = 'أهلًا ${c.name}، تمت إضافتك إلى دفتر الديون. '
-        'سيصلك إشعار SMS عند تسجيل أي دين أو دفعة، '
-        'مع المبلغ المتبقي عليك. شكرًا لتعاملك معنا.';
+    const msg = 'أهلًا بك في دفتر الديون. شكرًا';
     return _sendWithConfirm(context, c, msg);
   }
 
