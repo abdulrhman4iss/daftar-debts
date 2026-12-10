@@ -56,7 +56,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.2.1
-          name: دفتر الديون — v0.2.1
-          body: "بنود القائمة القديمة بتصميم زجاجي: تقارير وتصنيفات وتكرار تلقائي ونسخ احتياطي، مع اسم وأيقونة التطبيق الصحيحة ودارك مود."
+          tag_name: v0.2.2
+          name: دفتر الديون — v0.2.2
+          body: "قائمة جانبية أخف وأسرع، حذف بند مشاركة التطبيق، وإصلاح خط كشف الحساب PDF العربي"
           files: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
