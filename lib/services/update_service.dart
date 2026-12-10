@@ -9,7 +9,7 @@ import '../app/theme.dart';
 /// يعمل على الويب والأندرويد، والفشل صامت بدون إنترنت في الفحص التلقائي.
 class UpdateService {
   /// يطابق version في pubspec.yaml
-  static const currentVersion = '0.2.0';
+  static const currentVersion = '0.2.1';
   static const _latestUrl =
       'https://api.github.com/repos/abdulrhman4iss/daftar-debts/releases/latest';
   static const _dismissedKey = 'update_dismissed';
