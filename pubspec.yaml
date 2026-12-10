@@ -42,4 +42,5 @@ flutter:
     - assets/logo.png
 
 dependency_overrides:
-  archive: 3.6.1
+  archive: 4.0.9
+  image: 4.5.4
