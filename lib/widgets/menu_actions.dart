@@ -92,17 +92,6 @@ Future<void> showFeedbackDialog(BuildContext context) async {
   }
 }
 
-/// مشاركة البرنامج: رابط تنزيل أحدث نسخة.
-Future<void> shareApp() async {
-  await Share.share(
-    '📒 دفتر الديون — تطبيق ديون سهل وحديث لصاحب البقالة، '
-    'يشتغل بدون إنترنت مع كشف حساب واتساب ونسخ احتياطي.\n'
-    'نزّله من هنا:\n'
-    'https://github.com/abdulrhman4iss/daftar-debts/releases',
-    subject: 'دفتر الديون',
-  );
-}
-
 /// حول البرنامج.
 Future<void> showAboutDaftar(BuildContext context) async {
   await showDialog<void>(
