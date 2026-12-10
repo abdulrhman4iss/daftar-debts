@@ -3,6 +3,7 @@ import 'package:share_plus/share_plus.dart';
 import '../app/theme.dart';
 import '../models/customer.dart';
 import '../services/backup_service.dart';
+import '../services/update_service.dart';
 import '../widgets/backup_countdown_card.dart';
 import '../widgets/customer_dialogs.dart';
 
@@ -173,6 +174,14 @@ class SettingsScreen extends StatelessWidget {
               title: const Text('أرسل ملاحظة'),
               subtitle: const Text('اقتراح أو مشكلة واجهتك في التطبيق'),
               onTap: () => _feedback(context),
+            ),
+            const Divider(height: 1, indent: 56),
+            ListTile(
+              leading: const Icon(Icons.system_update_alt_rounded),
+              title: const Text('فحص التحديثات'),
+              subtitle:
+                  const Text('النسخة الحالية ${UpdateService.currentVersion}'),
+              onTap: () => UpdateService.checkManually(context),
             ),
             const Divider(height: 1, indent: 56),
             ListTile(

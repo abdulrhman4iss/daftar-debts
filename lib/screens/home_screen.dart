@@ -3,6 +3,7 @@ import '../app/theme.dart';
 import '../models/customer.dart';
 import '../services/backup_service.dart';
 import '../services/store.dart';
+import '../services/update_service.dart';
 import '../widgets/customer_dialogs.dart';
 import '../widgets/glass_nav.dart';
 import 'customer_screen.dart';
@@ -42,6 +43,9 @@ class _HomeScreenState extends State<HomeScreen> {
         setState(() {
           customers = v;
           loading = false;
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) UpdateService.checkOnStartup(context);
         });
       }
     });
