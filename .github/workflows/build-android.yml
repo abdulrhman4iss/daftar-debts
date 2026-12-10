@@ -24,6 +24,25 @@ jobs:
         run: |
           flutter create --org com.issa --project-name daftar_debts --platforms=android .
           git checkout -- lib pubspec.yaml assets || true
+      - name: Set app name and icon
+        run: |
+          sed -i 's/android:label="[^"]*"/android:label="دفتر الديون"/' android/app/src/main/AndroidManifest.xml
+          grep 'android:label' android/app/src/main/AndroidManifest.xml
+          pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image
+          import os
+          img = Image.open('assets/logo.png').convert('RGB')
+          w, h = img.size
+          side = min(w, h)
+          img = img.crop(((w-side)//2, 0, (w+side)//2, side))
+          for folder, size in [('mipmap-mdpi',48),('mipmap-hdpi',72),('mipmap-xhdpi',96),('mipmap-xxhdpi',144),('mipmap-xxxhdpi',192)]:
+              d = f'android/app/src/main/res/{folder}'
+              os.makedirs(d, exist_ok=True)
+              img.resize((size,size)).save(f'{d}/ic_launcher.png')
+          print('launcher icons generated')
+          PY
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
       - name: Get packages
         run: flutter pub get
       - name: Build release APK (split per ABI)
@@ -37,7 +56,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.2.0
-          name: دفتر الديون — النسخة المتكاملة v0.2.0
-          body: واجهة كاملة بالسحب، دارك مود، Splash، Dashboard وفلترة، كشف حساب نصي وPDF، عدّاد النسخ الاحتياطي اليومي، إشعار التحديثات
+          tag_name: v0.2.1
+          name: دفتر الديون — v0.2.1
+          body: بنود القائمة القديمة بتصميم زجاجي: تقارير وتصنيفات وتكرار تلقائي ونسخ احتياطي، مع اسم وأيقونة التطبيق الصحيحة ودارك مود.
           files: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
