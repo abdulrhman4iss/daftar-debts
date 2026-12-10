@@ -24,6 +24,217 @@ jobs:
         run: |
           flutter create --org com.issa --project-name daftar_debts --platforms=android .
           git checkout -- lib pubspec.yaml assets || true
+      - name: Configure Android permissions, notifications, SMS channel and desugaring
+        run: |
+          cat > /tmp/configure_android.py <<'PY'
+          import glob
+          import os
+          import re
+          import sys
+
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest_path, encoding="utf-8") as f:
+              manifest = f.read()
+
+          permissions = [
+              "android.permission.SEND_SMS",
+              "android.permission.INTERNET",
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.RECEIVE_BOOT_COMPLETED",
+              "android.permission.MANAGE_EXTERNAL_STORAGE",
+          ]
+          for permission in permissions:
+              if permission not in manifest:
+                  entry = '    <uses-permission android:name="' + permission + '"/>\n'
+                  manifest = manifest.replace("<application", entry + "    <application", 1)
+
+          receivers = (
+              '        <receiver android:exported="false" '
+              'android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />\n'
+              '        <receiver android:exported="false" '
+              'android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">\n'
+              "            <intent-filter>\n"
+              '                <action android:name="android.intent.action.BOOT_COMPLETED"/>\n'
+              '                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>\n'
+              '                <action android:name="android.intent.action.QUICKBOOT_POWERON" />\n'
+              '                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>\n'
+              "            </intent-filter>\n"
+              "        </receiver>\n"
+          )
+          if "ScheduledNotificationReceiver" not in manifest:
+              manifest = manifest.replace("</application>", receivers + "    </application>", 1)
+
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              f.write(manifest)
+          print("AndroidManifest.xml updated")
+
+          candidates = glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True)
+          if not candidates:
+              sys.exit("MainActivity.kt not found under android/app/src/main/kotlin")
+          main_activity_path = candidates[0]
+          with open(main_activity_path, encoding="utf-8") as f:
+              existing = f.read()
+          match = re.search(r"^package\s+([\w.]+)", existing, re.MULTILINE)
+          if not match:
+              sys.exit("package declaration not found in " + main_activity_path)
+          package = match.group(1)
+
+          kotlin = '''package __PACKAGE__
+
+          import android.Manifest
+          import android.content.pm.PackageManager
+          import android.os.Build
+          import android.telephony.SmsManager
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodChannel
+
+          class MainActivity : FlutterActivity() {
+            private var pendingResult: MethodChannel.Result? = null
+            private var pendingPhone: String? = null
+            private var pendingMessage: String? = null
+
+            companion object {
+              private const val SMS_PERMISSION_REQUEST = 1001
+            }
+
+            override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+              super.configureFlutterEngine(flutterEngine)
+              MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "daftar/sms")
+                .setMethodCallHandler { call, result ->
+                  when (call.method) {
+                    "sendSms", "sendSMS" -> {
+                      val phone = call.argument<String>("phone")
+                        ?: call.argument<String>("number")
+                        ?: call.argument<String>("address")
+                        ?: call.argument<String>("recipient")
+                      val message = call.argument<String>("message")
+                        ?: call.argument<String>("text")
+                        ?: call.argument<String>("body")
+                      if (phone.isNullOrBlank() || message.isNullOrBlank()) {
+                        result.error("INVALID_ARGUMENT", "phone and message are required", null)
+                      } else if (hasSmsPermission()) {
+                        sendSms(phone, message, result)
+                      } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        pendingResult = result
+                        pendingPhone = phone
+                        pendingMessage = message
+                        requestPermissions(
+                          arrayOf(Manifest.permission.SEND_SMS),
+                          SMS_PERMISSION_REQUEST
+                        )
+                      } else {
+                        result.error("PERMISSION_DENIED", "SEND_SMS permission denied", null)
+                      }
+                    }
+                    else -> result.notImplemented()
+                  }
+                }
+            }
+
+            private fun hasSmsPermission(): Boolean {
+              return Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+                checkSelfPermission(Manifest.permission.SEND_SMS) ==
+                PackageManager.PERMISSION_GRANTED
+            }
+
+            override fun onRequestPermissionsResult(
+              requestCode: Int,
+              permissions: Array<String>,
+              grantResults: IntArray
+            ) {
+              super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+              if (requestCode != SMS_PERMISSION_REQUEST) return
+              val result = pendingResult
+              val phone = pendingPhone
+              val message = pendingMessage
+              pendingResult = null
+              pendingPhone = null
+              pendingMessage = null
+              if (result == null || phone == null || message == null) return
+              if (grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                sendSms(phone, message, result)
+              } else {
+                result.error("PERMISSION_DENIED", "SEND_SMS permission denied", null)
+              }
+            }
+
+            private fun sendSms(phone: String, message: String, result: MethodChannel.Result) {
+              try {
+                val smsManager: SmsManager =
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    getSystemService(SmsManager::class.java)
+                  } else {
+                    @Suppress("DEPRECATION")
+                    SmsManager.getDefault()
+                  }
+                val parts = smsManager.divideMessage(message)
+                if (parts.size > 1) {
+                  smsManager.sendMultipartTextMessage(phone, null, parts, null, null)
+                } else {
+                  smsManager.sendTextMessage(phone, null, message, null, null)
+                }
+                result.success(true)
+              } catch (e: Exception) {
+                result.error("SMS_FAILED", e.message, null)
+              }
+            }
+          }
+          '''
+          kotlin = kotlin.replace("__PACKAGE__", package)
+          with open(main_activity_path, "w", encoding="utf-8") as f:
+              f.write(kotlin)
+          print(main_activity_path + " written for package " + package)
+
+          kts_path = "android/app/build.gradle.kts"
+          groovy_path = "android/app/build.gradle"
+          if os.path.exists(kts_path):
+              with open(kts_path, encoding="utf-8") as f:
+                  gradle = f.read()
+              if "isCoreLibraryDesugaringEnabled" not in gradle:
+                  gradle = gradle.replace(
+                      "compileOptions {",
+                      "compileOptions {\n        isCoreLibraryDesugaringEnabled = true",
+                      1,
+                  )
+              if "desugar_jdk_libs" not in gradle:
+                  gradle += (
+                      "\ndependencies {\n"
+                      '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n'
+                      "}\n"
+                  )
+              with open(kts_path, "w", encoding="utf-8") as f:
+                  f.write(gradle)
+              print(kts_path + " updated: core library desugaring enabled")
+          elif os.path.exists(groovy_path):
+              with open(groovy_path, encoding="utf-8") as f:
+                  gradle = f.read()
+              if "coreLibraryDesugaringEnabled" not in gradle:
+                  gradle = gradle.replace(
+                      "compileOptions {",
+                      "compileOptions {\n        coreLibraryDesugaringEnabled true",
+                      1,
+                  )
+              if "desugar_jdk_libs" not in gradle:
+                  gradle += (
+                      "\ndependencies {\n"
+                      "    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n"
+                      "}\n"
+                  )
+              with open(groovy_path, "w", encoding="utf-8") as f:
+                  f.write(gradle)
+              print(groovy_path + " updated: core library desugaring enabled")
+          else:
+              sys.exit("Neither build.gradle.kts nor build.gradle found in android/app")
+          PY
+          python3 /tmp/configure_android.py
+          echo "----- AndroidManifest.xml -----"
+          cat android/app/src/main/AndroidManifest.xml
+          echo "----- MainActivity.kt -----"
+          find android/app/src/main/kotlin -name MainActivity.kt -exec cat {} \;
+          echo "----- app build.gradle -----"
+          cat android/app/build.gradle.kts 2>/dev/null || cat android/app/build.gradle
       - name: Set app name and icon
         run: |
           sed -i 's/android:label="[^"]*"/android:label="دفتر الديون"/' android/app/src/main/AndroidManifest.xml
@@ -56,7 +267,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.2.3
-          name: دفتر الديون — v0.2.3
+          tag_name: v0.3.0
+          name: دفتر الديون — v0.3.0
           body: "إصلاح فحص التحديثات داخل التطبيق"
           files: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
