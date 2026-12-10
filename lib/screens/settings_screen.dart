@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
 import '../app/theme.dart';
 import '../models/customer.dart';
 import '../services/backup_service.dart';
 import '../services/update_service.dart';
 import '../widgets/backup_countdown_card.dart';
-import '../widgets/customer_dialogs.dart';
+import '../widgets/menu_actions.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
@@ -17,86 +16,14 @@ class SettingsScreen extends StatelessWidget {
   final List<Customer> customers;
   final Future<void> Function(List<Customer>) onImport;
 
-  Future<void> _import(BuildContext context) async {
-    final ctrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('استعادة نسخة احتياطية'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('الصق نص النسخة الاحتياطية هنا. '
-              'تنبيه: الاستعادة تستبدل البيانات الحالية.'),
-          const SizedBox(height: 12),
-          TextField(
-            controller: ctrl,
-            maxLines: 6,
-            decoration: const InputDecoration(hintText: '{"app": …}'),
-          ),
-        ]),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('إلغاء')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('استعادة')),
-        ],
-      ),
-    );
-    if (ok != true || !context.mounted) return;
-    final restored = BackupService.decode(ctrl.text.trim());
-    if (restored == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('النص غير صالح — تأكد أنك لصقت النسخة كاملة')),
+  Future<void> _import(BuildContext context) => showImportDialog(
+        context,
+        customers: customers,
+        onImport: onImport,
       );
-      return;
-    }
-    final sure = await confirmDialog(
-      context,
-      title: 'استبدال البيانات؟',
-      message: 'سيتم استبدال ${customers.length} زبون حالي '
-          'بـ ${restored.length} زبون من النسخة الاحتياطية.',
-      confirmLabel: 'استبدال',
-    );
-    if (sure) {
-      await onImport(restored);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تمت الاستعادة بنجاح ✅')),
-        );
-      }
-    }
-  }
 
-  Future<void> _feedback(BuildContext context) async {
-    final ctrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('ملاحظاتك تهمنا 💬'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          maxLines: 5,
-          decoration: const InputDecoration(
-            hintText: 'اكتب ملاحظتك أو اقتراحك لتحسين التطبيق…',
-          ),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('إلغاء')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('إرسال')),
-        ],
-      ),
-    );
-    if (ok == true && ctrl.text.trim().isNotEmpty) {
-      await Share.share('ملاحظة على تطبيق دفتر الديون:\n${ctrl.text.trim()}',
-          subject: 'Feedback — دفتر الديون');
-    }
-  }
+  Future<void> _feedback(BuildContext context) =>
+      showFeedbackDialog(context);
 
   @override
   Widget build(BuildContext context) {
@@ -152,7 +79,7 @@ class SettingsScreen extends StatelessWidget {
             const Divider(height: 1, indent: 56),
             ListTile(
               leading: const Icon(Icons.download_outlined),
-              title: const Text('استعادة نسخة احتياطية'),
+              title: const Text('استرجاع قاعدة البيانات'),
               subtitle: const Text('لصق نص نسخة سابقة لاسترجاع البيانات'),
               onTap: () => _import(context),
             ),
@@ -171,7 +98,7 @@ class SettingsScreen extends StatelessWidget {
           child: Column(children: [
             ListTile(
               leading: const Icon(Icons.feedback_outlined),
-              title: const Text('أرسل ملاحظة'),
+              title: const Text('للتواصل والدعم'),
               subtitle: const Text('اقتراح أو مشكلة واجهتك في التطبيق'),
               onTap: () => _feedback(context),
             ),
@@ -192,7 +119,7 @@ class SettingsScreen extends StatelessWidget {
               ),
               title: const Text('حول التطبيق'),
               subtitle: const Text(
-                  'دفتر الديون — نسخة 0.2.0\nتطبيق ديون سهل لصاحب البقالة، يشتغل بدون إنترنت.\n© issa'),
+                  'دفتر الديون — نسخة 0.2.1\nتطبيق ديون سهل لصاحب البقالة، يشتغل بدون إنترنت.\n© issa'),
               isThreeLine: true,
             ),
           ]),
