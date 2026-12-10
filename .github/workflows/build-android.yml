@@ -23,7 +23,6 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.27.4'
           channel: stable
       - name: Create Android platform files
         run: |
@@ -31,6 +30,9 @@ jobs:
           git checkout -- lib pubspec.yaml assets || true
       - name: Configure Android permissions, notifications, SMS channel and desugaring
         run: |
+          sed -i 's/workmanager: ^0.5.2/workmanager: ^0.10.0/' pubspec.yaml
+          grep -rl 'ExistingWorkPolicy' lib | xargs -r sed -i 's/ExistingWorkPolicy\.update/ExistingPeriodicWorkPolicy.update/g'
+          grep -E 'workmanager' pubspec.yaml
           cat > /tmp/configure_android.py <<'PY'
           import glob
           import os
