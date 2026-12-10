@@ -31,8 +31,9 @@ jobs:
       - name: Configure Android permissions, notifications, SMS channel and desugaring
         run: |
           sed -i 's/workmanager: ^0.5.2/workmanager: ^0.10.0/' pubspec.yaml
+          sed -i 's/flutter_local_notifications: ^18.0.1/flutter_local_notifications: ^19.0.0/' pubspec.yaml
           grep -rl 'ExistingWorkPolicy' lib | xargs -r sed -i 's/ExistingWorkPolicy\.update/ExistingPeriodicWorkPolicy.update/g'
-          grep -E 'workmanager' pubspec.yaml
+          grep -E 'workmanager|flutter_local_notifications' pubspec.yaml
           cat > /tmp/configure_android.py <<'PY'
           import glob
           import os
