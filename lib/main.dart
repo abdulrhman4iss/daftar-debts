@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'app/theme.dart';
-import 'screens/home_screen.dart';
+import 'screens/splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,7 +29,7 @@ class DaftarApp extends StatelessWidget {
         theme: daftarTheme(Brightness.light),
         darkTheme: daftarTheme(Brightness.dark),
         themeMode: mode,
-        home: const HomeScreen(),
+        home: const SplashScreen(),
       ),
     );
   }
