@@ -3,9 +3,9 @@ import 'package:flutter/services.dart';
 import '../app/format.dart';
 import '../app/theme.dart';
 import '../models/customer.dart';
-import '../models/entry.dart';
 import '../services/statement_service.dart';
 import '../widgets/customer_dialogs.dart';
+import '../widgets/entry_dialog.dart';
 
 class CustomerScreen extends StatefulWidget {
   const CustomerScreen(
@@ -21,62 +21,10 @@ class _CustomerScreenState extends State<CustomerScreen> {
   bool _pdfBusy = false;
 
   Future<void> _addEntry(bool isDebt) async {
-    final amountCtrl = TextEditingController();
-    final noteCtrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(isDebt ? 'إضافة دين' : 'تسجيل دفعة'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: amountCtrl,
-            autofocus: true,
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: 'المبلغ',
-              prefixIcon: Icon(Icons.payments_outlined),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final v in [500, 1000, 2000, 5000, 10000])
-                ActionChip(
-                  label: Text(fmt(v.toDouble())),
-                  onPressed: () => amountCtrl.text = '$v',
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: noteCtrl,
-            decoration: const InputDecoration(
-              labelText: 'ملاحظة (اختياري) — مثال: أرز وزيت',
-              prefixIcon: Icon(Icons.note_outlined),
-            ),
-          ),
-        ]),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('إلغاء')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('حفظ')),
-        ],
-      ),
-    );
-    final amount = double.tryParse(
-        amountCtrl.text.trim().replaceAll(',', '').replaceAll('٬', ''));
-    if (ok == true && amount != null && amount > 0) {
-      setState(() => c.entries.add(Entry(
-            amount: amount,
-            isDebt: isDebt,
-            note: noteCtrl.text.trim(),
-            date: DateTime.now(),
-          )));
+    final entry = await showEntryDialog(context,
+        initialIsDebt: isDebt, customerName: c.name);
+    if (entry != null) {
+      setState(() => c.entries.add(entry));
       HapticFeedback.lightImpact();
       await widget.onChanged();
     }
@@ -313,7 +261,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
                             style:
                                 const TextStyle(fontWeight: FontWeight.w800)),
                         subtitle: Text(
-                            '${dateFormat.format(e.date)}${e.note.isEmpty ? '' : ' — ${e.note}'}'),
+                            '${dateFormat.format(e.date)} • ${e.category}${e.note.isEmpty ? '' : ' — ${e.note}'}'),
                         trailing: IconButton(
                           icon: const Icon(Icons.delete_outline),
                           tooltip: 'حذف الحركة',
