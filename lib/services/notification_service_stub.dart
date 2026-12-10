@@ -17,4 +17,11 @@ class NotificationService {
   static Future<void> restoreSucceeded(String fileName,
       {required int customersCount, String? safetyPath}) async {}
   static Future<void> restoreFailed(String fileName, {String? reason}) async {}
+  static Future<void> importSucceeded(String fileName,
+      {required int addedCustomers,
+      required int addedEntries,
+      required int skippedDuplicates,
+      String? safetyPath}) async {}
+  static Future<void> importFailed(String fileName,
+      {String? reason}) async {}
 }

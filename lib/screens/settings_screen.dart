@@ -6,6 +6,7 @@ import '../services/notification_service.dart';
 import '../services/sms_service.dart';
 import '../services/update_service.dart';
 import '../widgets/backup_countdown_card.dart';
+import '../widgets/legacy_import_button.dart';
 import '../widgets/menu_actions.dart';
 import 'backup_list_screen.dart';
 
@@ -97,6 +98,8 @@ class SettingsScreen extends StatelessWidget {
                 }
               },
             ),
+            const Divider(height: 1, indent: 56),
+            LegacyImportButton(customers: customers, onImport: onImport),
             const Divider(height: 1, indent: 56),
             ListTile(
               leading: const Icon(Icons.download_outlined),

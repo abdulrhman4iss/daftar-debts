@@ -4,6 +4,7 @@ import '../services/backup_service.dart';
 import '../services/drive_service.dart';
 import '../widgets/backup_countdown_card.dart';
 import '../widgets/customer_dialogs.dart';
+import '../widgets/legacy_import_button.dart';
 import 'backup_list_screen.dart';
 
 /// جوجل درايف والنسخ المؤرخ: ربط حساب صاحب المحل، حفظ الآن
@@ -292,6 +293,20 @@ class _DriveScreenState extends State<DriveScreen> {
               'ملف مرتب في DB/ديون بالتاريخ والوقت، ويُرفع إلى '
               'Google Drive/ديون إن كان حسابك مربوطًا، '
               'ويصلك إشعار عند البدء والانتهاء.',
+              style: TextStyle(color: Colors.grey, fontSize: 12.5, height: 1.6),
+            ),
+          ),
+          const SizedBox(height: 14),
+          LegacyImportButton(
+              customers: widget.customers,
+              onImport: widget.onImport,
+              filled: true),
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text(
+              'عندك بيانات في تطبيقك الأول؟ اختر ملف قاعدة بياناته '
+              '(SQLite أو JSON أو CSV) فتظهر معاينة بالزبائن والديون، '
+              'ثم تُدمج هنا وتكمل عليها — مع نسخة أمان قبل الاستيراد.',
               style: TextStyle(color: Colors.grey, fontSize: 12.5, height: 1.6),
             ),
           ),

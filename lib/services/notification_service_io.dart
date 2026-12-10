@@ -16,6 +16,7 @@ class NotificationService {
   static const _resultId = 1003;
   static const _driveFailureId = 1004;
   static const _restoreId = 1005;
+  static const _importId = 1006;
 
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -195,6 +196,30 @@ class NotificationService {
       _show(
         _restoreId,
         '⚠️ تعذر استرجاع النسخة الاحتياطية',
+        'لم يتغير محتوى التطبيق. الملف: $fileName'
+            '${reason == null ? '' : '\nالسبب: $reason'}',
+        force: true,
+      );
+
+  static Future<void> importSucceeded(String fileName,
+          {required int addedCustomers,
+          required int addedEntries,
+          required int skippedDuplicates,
+          String? safetyPath}) =>
+      _show(
+        _importId,
+        '✅ تم استيراد بيانات التطبيق القديم',
+        'الملف: $fileName\n'
+            'زبائن جدد: $addedCustomers، حركات أُضيفت: $addedEntries'
+            '${skippedDuplicates == 0 ? '' : '، مكررة تُخطيت: $skippedDuplicates'}'
+            '${safetyPath == null ? '' : '\nنسخة أمان قبل الاستيراد: $safetyPath'}',
+        force: true,
+      );
+
+  static Future<void> importFailed(String fileName, {String? reason}) =>
+      _show(
+        _importId,
+        '⚠️ تعذر استيراد بيانات التطبيق القديم',
         'لم يتغير محتوى التطبيق. الملف: $fileName'
             '${reason == null ? '' : '\nالسبب: $reason'}',
         force: true,
