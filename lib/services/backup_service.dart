@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/customer.dart';
 import 'backup_files.dart';
 import 'drive_service.dart';
+import 'notification_service.dart';
 
 class BackupResult {
   BackupResult({this.localPath, this.driveUploaded = false, this.fileName = ''});
@@ -20,11 +21,23 @@ class BackupResult {
 class BackupService {
   static const _lastBackupKey = 'last_backup_at';
 
-  static String encode(List<Customer> customers) => jsonEncode({
-        'app': 'daftar-debts',
-        'backupDate': DateTime.now().toIso8601String(),
-        'customers': customers.map((c) => c.toJson()).toList(),
-      });
+  /// ملف مرتب منظم (JSON منسق بمسافات) لا نص مبعثر:
+  /// بيانات وصفية واضحة ثم الزبائن وديونهم مرتبة.
+  static String encode(List<Customer> customers) {
+    final now = DateTime.now();
+    final data = {
+      'app': 'daftar-debts',
+      'appName': 'دفتر الديون',
+      'formatVersion': 1,
+      'backupDate': now.toIso8601String(),
+      'backupDay': DateFormat('EEEE', 'ar').format(now),
+      'customersCount': customers.length,
+      'totalRemainingDebt':
+          customers.fold<double>(0, (sum, c) => sum + c.balance),
+      'customers': customers.map((c) => c.toJson()).toList(),
+    };
+    return const JsonEncoder.withIndent('  ').convert(data);
+  }
 
   static String dateFolderFor(DateTime t) =>
       DateFormat('yyyy-MM-dd').format(t);
@@ -38,22 +51,41 @@ class BackupService {
   /// حفظ نسخة مؤرخة الآن: محليًا دائمًا، وDrive إن كان مربوطًا
   /// (أو تفاعليًا عند ضغط صاحب المحل زر الحفظ بنفسه).
   static Future<BackupResult> saveDatedBackup(List<Customer> customers,
-      {bool interactiveDrive = false, bool requestPermission = false}) async {
+      {bool interactiveDrive = false,
+      bool requestPermission = false,
+      bool manual = false,
+      bool notify = true}) async {
     final now = DateTime.now();
     final fileName = fileNameFor(now);
     final folder = dateFolderFor(now);
-    final contents = encode(customers);
-    final localPath = await saveLocalBackupFile(contents, fileName, folder,
-        requestPermission: requestPermission);
-    final uploaded = await DriveService.uploadBackup(
-        contents, fileName, folder,
-        interactive: interactiveDrive);
-    if (localPath != null || uploaded) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_lastBackupKey, now.toIso8601String());
+    if (notify) {
+      await NotificationService.init(requestPermission: manual);
+      await NotificationService.backupStarting(manual: manual);
     }
-    return BackupResult(
-        localPath: localPath, driveUploaded: uploaded, fileName: fileName);
+    try {
+      final contents = encode(customers);
+      final localPath = await saveLocalBackupFile(contents, fileName, folder,
+          requestPermission: requestPermission);
+      final uploaded = await DriveService.uploadBackup(
+          contents, fileName, folder,
+          interactive: interactiveDrive);
+      final result = BackupResult(
+          localPath: localPath, driveUploaded: uploaded, fileName: fileName);
+      if (result.ok) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_lastBackupKey, now.toIso8601String());
+        if (notify) {
+          await NotificationService.backupSucceeded(fileName,
+              localPath: localPath, driveUploaded: uploaded);
+        }
+      } else if (notify) {
+        await NotificationService.backupFailed();
+      }
+      return result;
+    } catch (_) {
+      if (notify) await NotificationService.backupFailed();
+      return BackupResult(fileName: fileName);
+    }
   }
 
   static Future<DateTime?> lastBackupAt() async {

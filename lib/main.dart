@@ -3,10 +3,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'app/theme.dart';
 import 'screens/splash_screen.dart';
 import 'services/backup_scheduler.dart';
+import 'services/notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadThemeMode();
+  await NotificationService.init(requestPermission: true);
+  await NotificationService.scheduleDailyBackupReminder();
   await initBackupScheduler();
   runApp(const DaftarApp());
 }

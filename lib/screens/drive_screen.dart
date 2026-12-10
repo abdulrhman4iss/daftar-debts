@@ -62,7 +62,7 @@ class _DriveScreenState extends State<DriveScreen> {
   Future<void> _backupNow() async {
     setState(() => _busy = true);
     final r = await BackupService.saveDatedBackup(widget.customers,
-        interactiveDrive: true, requestPermission: true);
+        interactiveDrive: true, requestPermission: true, manual: true);
     setState(() => _busy = false);
     await _refresh();
     _msg(r.ok
@@ -160,10 +160,26 @@ class _DriveScreenState extends State<DriveScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: _busy ? null : _backupNow,
-            icon: const Icon(Icons.cloud_upload_outlined),
-            label: const Text('حفظ نسخة احتياطية الآن'),
+          SizedBox(
+            width: double.infinity,
+            height: 58,
+            child: FilledButton.icon(
+              onPressed: _busy ? null : _backupNow,
+              icon: const Icon(Icons.backup_outlined, size: 26),
+              label: const Text('اعمل نسخة احتياطية الآن',
+                  style:
+                      TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text(
+              'قبل فرمتة التلفون أو تغييره: اضغط الزر فيُحفظ فورًا '
+              'ملف مرتب في DB/ديون بالتاريخ والوقت، ويُرفع إلى '
+              'Google Drive/ديون إن كان حسابك مربوطًا، '
+              'ويصلك إشعار عند البدء والانتهاء.',
+              style: TextStyle(color: Colors.grey, fontSize: 12.5, height: 1.6),
+            ),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(

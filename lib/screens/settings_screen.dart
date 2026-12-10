@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../app/theme.dart';
 import '../models/customer.dart';
 import '../services/backup_service.dart';
+import '../services/notification_service.dart';
 import '../services/sms_service.dart';
 import '../services/update_service.dart';
 import '../widgets/backup_countdown_card.dart';
@@ -78,12 +79,14 @@ class SettingsScreen extends StatelessWidget {
           child: Column(children: [
             ListTile(
               leading: const Icon(Icons.upload_outlined),
-              title: const Text('نسخ احتياطي الآن'),
+              title: const Text('اعمل نسخة احتياطية الآن'),
               subtitle: const Text(
                   'حفظ ملف مؤرخ في DB/ديون داخل الجهاز ورفعه إلى Google Drive'),
               onTap: () async {
                 final r = await BackupService.saveDatedBackup(customers,
-                    interactiveDrive: true, requestPermission: true);
+                    interactiveDrive: true,
+                    requestPermission: true,
+                    manual: true);
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                       content: Text(r.ok
@@ -103,6 +106,8 @@ class SettingsScreen extends StatelessWidget {
             ),
           ]),
         ),
+        const SizedBox(height: 10),
+        const _BackupNotificationsToggleCard(),
         const Padding(
           padding: EdgeInsets.only(top: 8),
           child: Text(
@@ -177,6 +182,44 @@ class _SmsToggleCardState extends State<_SmsToggleCard> {
         onChanged: (v) async {
           setState(() => _enabled = v);
           await SmsService.setEnabled(v);
+        },
+      ),
+    );
+  }
+}
+
+
+class _BackupNotificationsToggleCard extends StatefulWidget {
+  const _BackupNotificationsToggleCard();
+  @override
+  State<_BackupNotificationsToggleCard> createState() =>
+      _BackupNotificationsToggleCardState();
+}
+
+class _BackupNotificationsToggleCardState
+    extends State<_BackupNotificationsToggleCard> {
+  bool? _enabled;
+  @override
+  void initState() {
+    super.initState();
+    NotificationService.isEnabled().then((v) {
+      if (mounted) setState(() => _enabled = v);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: SwitchListTile(
+        secondary: const Icon(Icons.notifications_active_outlined),
+        title: const Text('إشعارات النسخ الاحتياطي'),
+        subtitle: const Text(
+            'تنبيه 12:30 ليلًا قبل النسخ، وإشعار عند بدئه '
+            'ونجاحه أو فشله، وعند النسخ اليدوي'),
+        value: _enabled ?? true,
+        onChanged: (v) async {
+          setState(() => _enabled = v);
+          await NotificationService.setEnabled(v);
         },
       ),
     );

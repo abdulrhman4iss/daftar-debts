@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../app/theme.dart';
 
 /// بطاقة عدّاد حي للنسخ الاحتياطي اليومي القادم الساعة 1:00 ليلًا.
-/// ملاحظة: هذه واجهة وعدّاد فقط؛ الرفع التلقائي إلى Google Drive
-/// والإشعارات تأتي في المرحلة التالية.
+/// النسخ اليومي 1:00 ليلًا مع إشعار تنبيه 12:30 وإشعارات بدء/نتيجة.
 class BackupCountdownCard extends StatefulWidget {
   const BackupCountdownCard({super.key});
   @override

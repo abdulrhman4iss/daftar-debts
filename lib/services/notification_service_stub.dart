@@ -1,0 +1,11 @@
+/// نسخة الويب: لا إشعارات نظام، الواجهة داخل الصفحة تكفي.
+class NotificationService {
+  static Future<void> init({bool requestPermission = false}) async {}
+  static Future<bool> isEnabled() async => false;
+  static Future<void> setEnabled(bool value) async {}
+  static Future<void> scheduleDailyBackupReminder() async {}
+  static Future<void> backupStarting({bool manual = false}) async {}
+  static Future<void> backupSucceeded(String fileName,
+      {String? localPath, bool driveUploaded = false}) async {}
+  static Future<void> backupFailed() async {}
+}

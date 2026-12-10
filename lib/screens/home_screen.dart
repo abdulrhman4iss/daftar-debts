@@ -428,12 +428,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         });
                       }),
                       section('النسخ الاحتياطي'),
-                      tile(Icons.cloud_upload_outlined, 'حفظ نسخة احتياطية',
+                      tile(Icons.backup_outlined, 'اعمل نسخة احتياطية الآن',
                           () async {
                         final r = await BackupService.saveDatedBackup(
                             customers,
                             interactiveDrive: true,
-                            requestPermission: true);
+                            requestPermission: true,
+                            manual: true);
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                               content: Text(r.ok
