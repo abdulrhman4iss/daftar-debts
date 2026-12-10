@@ -189,7 +189,7 @@ class StatsScreen extends StatelessWidget {
       );
 
   Widget _bar(double ratio, Color color) {
-    final h = 8 + ratio.clamp(0, 1) * 128;
+    final double h = 8 + ratio.clamp(0.0, 1.0) * 128;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 500),
       curve: Curves.easeOutCubic,
