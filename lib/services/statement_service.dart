@@ -67,24 +67,18 @@ class StatementService {
   static Future<void> shareText(Customer c) =>
       Share.share(textStatement(c), subject: 'كشف حساب ${c.name}');
 
-  /// PDF عربي بخط Almarai (يُجلب من Google Fonts أول مرة، فيحتاج إنترنت
-  /// أول استخدام فقط). إن تعذر جلب الخط نولّد الملف بالخط الافتراضي
-  /// حتى لا تتعطل الميزة.
+  /// PDF عربي بخط Almarai مضمّن داخل التطبيق (assets/fonts) حتى تظهر
+  /// العربية سليمة بدون إنترنت وبدون أشكال/نجوم الخط الافتراضي.
   static Future<void> sharePdf(Customer c) async {
-    pw.Font? regular;
-    pw.Font? bold;
-    try {
-      regular = await PdfGoogleFonts.almaraiRegular();
-      bold = await PdfGoogleFonts.almaraiBold();
-    } catch (_) {
-      regular = null;
-      bold = null;
-    }
+    final regular = pw.Font.ttf(
+        await rootBundle.load('assets/fonts/Almarai-Regular.ttf'));
+    final bold =
+        pw.Font.ttf(await rootBundle.load('assets/fonts/Almarai-Bold.ttf'));
     final entries = [...c.entries]..sort((a, b) => a.date.compareTo(b.date));
     final doc = pw.Document();
     final base = pw.TextStyle(font: regular, fontSize: 12);
     final boldStyle =
-        pw.TextStyle(font: bold ?? regular, fontSize: 12, fontWeight: pw.FontWeight.bold);
+        pw.TextStyle(font: bold, fontSize: 12, fontWeight: pw.FontWeight.bold);
     pw.Widget cell(String t, {bool header = false, PdfColor? color}) =>
         pw.Padding(
           padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -107,7 +101,7 @@ class StatementService {
                 pw.Text('دفتر الديون',
                     textDirection: pw.TextDirection.rtl,
                     style: pw.TextStyle(
-                        font: bold ?? regular,
+                        font: bold,
                         fontSize: 24,
                         fontWeight: pw.FontWeight.bold,
                         color: PdfColor.fromInt(0xFFE65100))),
@@ -115,7 +109,7 @@ class StatementService {
                 pw.Text('كشف حساب — ${c.name}',
                     textDirection: pw.TextDirection.rtl,
                     style: pw.TextStyle(
-                        font: bold ?? regular,
+                        font: bold,
                         fontSize: 17,
                         fontWeight: pw.FontWeight.bold)),
                 pw.Text('التاريخ: ${dateFormat.format(DateTime.now())}',
@@ -157,7 +151,7 @@ class StatementService {
                   child: pw.Text('المبلغ الباقي: ${fmt(c.balance)}',
                       textDirection: pw.TextDirection.rtl,
                       style: pw.TextStyle(
-                          font: bold ?? regular,
+                          font: bold,
                           fontSize: 16,
                           fontWeight: pw.FontWeight.bold)),
                 ),
