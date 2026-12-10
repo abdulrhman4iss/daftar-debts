@@ -325,18 +325,18 @@ class _HomeScreenState extends State<HomeScreen> {
         borderRadius:
             const BorderRadius.horizontal(left: Radius.circular(32)),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+          filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
           child: Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: dark
                     ? [
-                        const Color(0xFF2A1B10).withValues(alpha: 0.88),
-                        const Color(0xFF14100D).withValues(alpha: 0.92),
+                        const Color(0xFF2A1B10).withValues(alpha: 0.93),
+                        const Color(0xFF14100D).withValues(alpha: 0.95),
                       ]
                     : [
-                        const Color(0xFFFFE3C2).withValues(alpha: 0.82),
-                        const Color(0xFFFFFBF5).withValues(alpha: 0.88),
+                        const Color(0xFFFFE3C2).withValues(alpha: 0.90),
+                        const Color(0xFFFFFBF5).withValues(alpha: 0.93),
                       ],
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
@@ -374,7 +374,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ]),
                 ),
                 Expanded(
-                  child: ListView(
+                  child: RepaintBoundary(
+                    child: ListView(
+                    cacheExtent: 700,
+                    physics: const ClampingScrollPhysics(),
                     padding: const EdgeInsets.only(bottom: 10),
                     children: [
                       section('الرئيسية'),
@@ -446,11 +449,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       tile(Icons.share_outlined, 'مشاركة البرنامج', shareApp),
                       tile(Icons.exit_to_app_rounded, 'خروج', _exitApp),
                     ],
+                    ),
                   ),
                 ),
                 const Padding(
                   padding: EdgeInsets.fromLTRB(18, 4, 18, 16),
-                  child: Text('© issa • نسخة 0.2.1',
+                  child: Text('© issa • نسخة 0.2.2',
                       style: TextStyle(color: Colors.grey, fontSize: 12)),
                 ),
               ]),
