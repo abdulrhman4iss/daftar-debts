@@ -37,7 +37,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0
-          name: دفتر الديون — أول نسخة
-          body: أول نسخة أندرويد جاهزة للتجربة
+          tag_name: v0.2.0
+          name: دفتر الديون — النسخة المتكاملة v0.2.0
+          body: واجهة كاملة بالسحب، دارك مود، Splash، Dashboard وفلترة، كشف حساب نصي وPDF، عدّاد النسخ الاحتياطي اليومي، إشعار التحديثات
           files: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
