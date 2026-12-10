@@ -1,7 +1,7 @@
 name: daftar_debts
 description: "دفتر الديون — تطبيق ديون عربي سهل لصاحب البقالة، يشتغل بدون إنترنت مع نسخ احتياطي يومي إلى Google Drive الساعة 1 ليلًا."
 publish_to: "none"
-version: 0.2.3+5
+version: 0.3.0+6
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -19,6 +19,13 @@ dependencies:
   printing: ^5.14.2
   url_launcher: ^6.3.1
   http: ^1.2.2
+  permission_handler: ^11.3.1
+  path_provider: ^2.1.5
+  workmanager: ^0.5.2
+  google_sign_in: ^6.2.2
+  googleapis: ^13.2.0
+  googleapis_auth: ^1.6.0
+  extension_google_sign_in_as_googleapis_auth: ^2.0.12
 
 dev_dependencies:
   flutter_test:

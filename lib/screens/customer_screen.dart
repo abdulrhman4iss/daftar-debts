@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../app/format.dart';
 import '../app/theme.dart';
 import '../models/customer.dart';
+import '../services/sms_service.dart';
 import '../services/statement_service.dart';
 import '../widgets/customer_dialogs.dart';
 import '../widgets/entry_dialog.dart';
@@ -27,6 +28,12 @@ class _CustomerScreenState extends State<CustomerScreen> {
       setState(() => c.entries.add(entry));
       HapticFeedback.lightImpact();
       await widget.onChanged();
+      final r = await SmsService.notifyEntry(c, entry);
+      final msg = SmsService.feedback(r, c.name);
+      if (msg != null && mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
+      }
     }
   }
 

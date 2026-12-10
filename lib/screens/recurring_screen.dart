@@ -5,6 +5,7 @@ import '../models/customer.dart';
 import '../models/entry.dart';
 import '../models/recurring.dart';
 import '../services/recurring_service.dart';
+import '../services/sms_service.dart';
 import '../widgets/customer_dialogs.dart';
 
 /// التكرار التلقائي: قوالب مبالغ تتكرر على زبون كل فترة.
@@ -179,17 +180,19 @@ class _RecurringScreenState extends State<RecurringScreen> {
       );
       return;
     }
-    customer.entries.add(Entry(
+    final entry = Entry(
       amount: t.amount,
       isDebt: t.isDebt,
       note: t.note.isEmpty ? 'تكرار تلقائي' : t.note,
       date: DateTime.now(),
       category: t.category,
-    ));
+    );
+    customer.entries.add(entry);
     t.lastApplied = DateTime.now();
     HapticFeedback.lightImpact();
     await widget.onChanged();
     await _saveTemplates();
+    await SmsService.notifyEntry(customer, entry);
     if (mounted) {
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(

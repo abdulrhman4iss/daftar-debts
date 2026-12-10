@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../app/stats.dart';
 import '../models/customer.dart';
 import '../widgets/customer_dialogs.dart';
+import '../services/sms_service.dart';
 import '../widgets/customer_tile.dart';
 
 enum CustomerFilter { all, debt, paid, late, today }
@@ -51,9 +52,15 @@ class _CustomersScreenState extends State<CustomersScreen> {
   }
 
   Future<void> _add() async {
-    await showCustomerDialog(context, onSave: (c) {
+    await showCustomerDialog(context, onSave: (c) async {
       setState(() => widget.customers.add(c));
-      widget.onChanged();
+      await widget.onChanged();
+      final r = await SmsService.notifyNewCustomer(c);
+      final msg = SmsService.feedback(r, c.name);
+      if (msg != null && mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
+      }
     });
   }
 

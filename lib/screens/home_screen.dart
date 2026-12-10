@@ -7,6 +7,7 @@ import '../app/format.dart';
 import '../app/theme.dart';
 import '../models/customer.dart';
 import '../services/backup_service.dart';
+import '../services/sms_service.dart';
 import '../services/store.dart';
 import '../services/update_service.dart';
 import '../widgets/customer_dialogs.dart';
@@ -91,9 +92,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _addCustomer() async {
-    await showCustomerDialog(context, onSave: (c) {
+    await showCustomerDialog(context, onSave: (c) async {
       setState(() => customers.add(c));
-      _save();
+      await _save();
+      final r = await SmsService.notifyNewCustomer(c);
+      final msg = SmsService.feedback(r, c.name);
+      if (msg != null && mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
+      }
     });
   }
 
@@ -142,9 +149,12 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() => customer.entries.add(entry));
       HapticFeedback.lightImpact();
       await _save();
+      final r = await SmsService.notifyEntry(customer, entry);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تمت إضافة المبلغ إلى ${customer.name} ✅')),
+          SnackBar(
+              content: Text(SmsService.feedback(r, customer.name) ??
+                  'تمت إضافة المبلغ إلى ${customer.name} ✅')),
         );
       }
     }
@@ -419,7 +429,20 @@ class _HomeScreenState extends State<HomeScreen> {
                       }),
                       section('النسخ الاحتياطي'),
                       tile(Icons.cloud_upload_outlined, 'حفظ نسخة احتياطية',
-                          () => BackupService.exportBackup(customers)),
+                          () async {
+                        final r = await BackupService.saveDatedBackup(
+                            customers,
+                            interactiveDrive: true,
+                            requestPermission: true);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content: Text(r.ok
+                                  ? 'حُفظت النسخة ${r.fileName}'
+                                      '${r.localPath != null ? '\n${r.localPath}' : ''}'
+                                      '${r.driveUploaded ? '\nورُفعت إلى Google Drive/ديون ☁️' : ''}'
+                                  : 'تعذر حفظ النسخة')));
+                        }
+                      }),
                       tile(Icons.cloud_download_outlined,
                           'استرجاع قاعدة البيانات', () {
                         showImportDialog(
@@ -436,7 +459,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           context,
                           MaterialPageRoute(
                             builder: (_) =>
-                                DriveScreen(customers: customers),
+                                DriveScreen(
+                                  customers: customers,
+                                  onImport: (restored) async {
+                                    setState(() => customers = restored);
+                                    await _save();
+                                  },
+                                ),
                           ),
                         );
                       }),
@@ -453,7 +482,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const Padding(
                   padding: EdgeInsets.fromLTRB(18, 4, 18, 16),
-                  child: Text('© issa • نسخة 0.2.3',
+                  child: Text('© issa • نسخة 0.3.0',
                       style: TextStyle(color: Colors.grey, fontSize: 12)),
                 ),
               ]),
