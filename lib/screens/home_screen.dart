@@ -446,7 +446,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           () => showFeedbackDialog(context)),
                       tile(Icons.info_outline_rounded, 'حول البرنامج',
                           () => showAboutDaftar(context)),
-                      tile(Icons.share_outlined, 'مشاركة البرنامج', shareApp),
                       tile(Icons.exit_to_app_rounded, 'خروج', _exitApp),
                     ],
                     ),
