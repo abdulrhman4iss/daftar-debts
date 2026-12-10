@@ -192,7 +192,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
     HapticFeedback.lightImpact();
     await widget.onChanged();
     await _saveTemplates();
-    await SmsService.notifyEntry(customer, entry);
+    await SmsService.notifyEntry(context, customer, entry);
     if (mounted) {
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(

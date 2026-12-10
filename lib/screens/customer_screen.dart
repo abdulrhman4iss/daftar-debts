@@ -28,7 +28,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
       setState(() => c.entries.add(entry));
       HapticFeedback.lightImpact();
       await widget.onChanged();
-      final r = await SmsService.notifyEntry(c, entry);
+      final r = await SmsService.notifyEntry(context, c, entry);
       final msg = SmsService.feedback(r, c.name);
       if (msg != null && mounted) {
         ScaffoldMessenger.of(context)

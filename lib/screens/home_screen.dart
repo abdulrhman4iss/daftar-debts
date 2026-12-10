@@ -95,7 +95,7 @@ class _HomeScreenState extends State<HomeScreen> {
     await showCustomerDialog(context, onSave: (c) async {
       setState(() => customers.add(c));
       await _save();
-      final r = await SmsService.notifyNewCustomer(c);
+      final r = await SmsService.notifyNewCustomer(context, c);
       final msg = SmsService.feedback(r, c.name);
       if (msg != null && mounted) {
         ScaffoldMessenger.of(context)
@@ -149,7 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() => customer.entries.add(entry));
       HapticFeedback.lightImpact();
       await _save();
-      final r = await SmsService.notifyEntry(customer, entry);
+      final r = await SmsService.notifyEntry(context, customer, entry);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

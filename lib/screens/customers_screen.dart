@@ -55,7 +55,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
     await showCustomerDialog(context, onSave: (c) async {
       setState(() => widget.customers.add(c));
       await widget.onChanged();
-      final r = await SmsService.notifyNewCustomer(c);
+      final r = await SmsService.notifyNewCustomer(context, c);
       final msg = SmsService.feedback(r, c.name);
       if (msg != null && mounted) {
         ScaffoldMessenger.of(context)

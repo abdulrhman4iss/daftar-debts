@@ -174,10 +174,10 @@ class _SmsToggleCardState extends State<_SmsToggleCard> {
     return Card(
       child: SwitchListTile(
         secondary: const Icon(Icons.sms_outlined),
-        title: const Text('إرسال SMS تلقائيًا عند الحفظ'),
+        title: const Text('رسالة SMS عند الحفظ'),
         subtitle: const Text(
-            'عند إضافة زبون أو دين أو دفعة، تصل رسالة مباشرة لرقم الزبون '
-            'فيها المبلغ والمتبقي عليه — بدون ضغط يدوي'),
+            'عند إضافة زبون أو دين أو دفعة، تظهر نافذة تأكيد قبل إرسال '
+            'رسالة لرقم الزبون فيها المبلغ والمتبقي عليه — وتقدر ترفض الإرسال'),
         value: _enabled ?? true,
         onChanged: (v) async {
           setState(() => _enabled = v);
