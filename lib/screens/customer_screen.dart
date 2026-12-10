@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../app/format.dart';
 import '../app/theme.dart';
 import '../models/customer.dart';
@@ -76,6 +77,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
             note: noteCtrl.text.trim(),
             date: DateTime.now(),
           )));
+      HapticFeedback.lightImpact();
       await widget.onChanged();
     }
   }

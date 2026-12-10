@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/customer.dart';
 
 /// حوار إضافة/تعديل زبون. يرجع true إذا حُفظ.
@@ -44,6 +45,7 @@ Future<bool> showCustomerDialog(
     ),
   );
   if (ok != true || nameCtrl.text.trim().isEmpty) return false;
+  HapticFeedback.lightImpact();
   if (existing == null) {
     onSave(Customer(
       id: DateTime.now().microsecondsSinceEpoch.toString(),

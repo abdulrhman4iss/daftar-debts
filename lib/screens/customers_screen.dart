@@ -105,13 +105,31 @@ class _CustomersScreenState extends State<CustomersScreen> {
       ),
       Expanded(
         child: shown.isEmpty
-            ? const Center(
+            ? Center(
                 child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text(
-                    'لا يوجد زبائن مطابقين\nجرّب فلترًا آخر أو أضف زبونًا جديدًا',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 16),
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.people_outline,
+                          size: 64,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant
+                              .withValues(alpha: 0.5)),
+                      const SizedBox(height: 14),
+                      const Text(
+                        'لا يوجد زبائن مطابقين\nجرّب فلترًا آخر أو أضف زبونًا جديدًا',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 16),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: _add,
+                        icon: const Icon(Icons.person_add_alt_1),
+                        label: const Text('أضف أول زبون'),
+                      ),
+                    ],
                   ),
                 ),
               )

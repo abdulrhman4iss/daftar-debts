@@ -70,6 +70,26 @@ class StatsScreen extends StatelessWidget {
             ),
           ),
         ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: StatCard(
+              title: 'سددوا بالكامل 🎉',
+              value: fmt(customers.where((c) => c.balance <= 0).length.toDouble()),
+              icon: Icons.verified_outlined,
+              color: Colors.teal.shade600,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: StatCard(
+              title: 'متأخرين +30 يوم',
+              value: fmt(customers.where(isLate).length.toDouble()),
+              icon: Icons.schedule,
+              color: Colors.deepOrange.shade600,
+            ),
+          ),
+        ]),
         const SizedBox(height: 22),
         const Text('آخر 7 أيام',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
