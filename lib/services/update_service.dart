@@ -9,7 +9,7 @@ import '../app/theme.dart';
 /// يعمل على الويب والأندرويد، والفشل صامت بدون إنترنت في الفحص التلقائي.
 class UpdateService {
   /// يطابق version في pubspec.yaml
-  static const currentVersion = '0.2.2';
+  static const currentVersion = '0.2.3';
   static const _latestUrl =
       'https://api.github.com/repos/abdulrhman4iss/daftar-debts/releases/latest';
   static const _dismissedKey = 'update_dismissed';
@@ -38,7 +38,10 @@ class UpdateService {
     try {
       final res = await http
           .get(Uri.parse(_latestUrl),
-              headers: {'Accept': 'application/vnd.github+json'})
+              headers: {
+                'Accept': 'application/vnd.github+json',
+                'User-Agent': 'daftar-debts-app',
+              })
           .timeout(const Duration(seconds: 10));
       if (res.statusCode != 200) return null;
       final data = jsonDecode(res.body) as Map<String, dynamic>;

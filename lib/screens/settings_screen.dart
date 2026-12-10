@@ -119,7 +119,7 @@ class SettingsScreen extends StatelessWidget {
               ),
               title: const Text('حول التطبيق'),
               subtitle: const Text(
-                  'دفتر الديون — نسخة 0.2.2\nتطبيق ديون سهل لصاحب البقالة، يشتغل بدون إنترنت.\n© issa'),
+                  'دفتر الديون — نسخة 0.2.3\nتطبيق ديون سهل لصاحب البقالة، يشتغل بدون إنترنت.\n© issa'),
               isThreeLine: true,
             ),
           ]),

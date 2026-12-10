@@ -453,7 +453,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const Padding(
                   padding: EdgeInsets.fromLTRB(18, 4, 18, 16),
-                  child: Text('© issa • نسخة 0.2.2',
+                  child: Text('© issa • نسخة 0.2.3',
                       style: TextStyle(color: Colors.grey, fontSize: 12)),
                 ),
               ]),
