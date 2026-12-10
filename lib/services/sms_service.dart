@@ -145,8 +145,9 @@ class SmsService {
   /// ولا تأكل رصيد Yemennet: بدون تاريخ أو ملاحظة أو زخارف.
   static Future<SmsResult> notifyEntry(
       BuildContext context, Customer c, Entry e) {
-    final kind = e.isDebt ? 'دين جديد' : 'دفعة';
-    final msg = '$kind: ${fmt(e.amount)}، باقي: ${fmt(c.balance)}';
+    final kind = e.isDebt ? 'دين' : 'دفعة';
+    final d = e.date;
+    final msg = '🧾 كشف حساب — ${c.name}\n📅 ${d.year}/${d.month}/${d.day}\n• ${kind}: ${fmt(e.amount)} (مقاضي)\n💰 الباقي: ${fmt(c.balance)}';
     return _sendWithConfirm(context, c, msg);
   }
 
