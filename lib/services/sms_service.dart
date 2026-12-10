@@ -146,14 +146,14 @@ class SmsService {
   static Future<SmsResult> notifyEntry(
       BuildContext context, Customer c, Entry e) {
     final kind = e.isDebt ? 'دين جديد' : 'دفعة';
-    final msg = '$kind: ${fmt(e.amount)}، المتبقي: ${fmt(c.balance)}. شكرًا';
+    final msg = '$kind: ${fmt(e.amount)}، باقي: ${fmt(c.balance)}';
     return _sendWithConfirm(context, c, msg);
   }
 
   /// ترحيب قصير عند إضافة زبون جديد برقمه.
   static Future<SmsResult> notifyNewCustomer(
       BuildContext context, Customer c) {
-    const msg = 'أهلًا بك في دفتر الديون. شكرًا';
+    const msg = 'أهلًا بك في دفتر الديون';
     return _sendWithConfirm(context, c, msg);
   }
 
