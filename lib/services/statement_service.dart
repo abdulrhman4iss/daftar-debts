@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
@@ -7,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../app/format.dart';
 import '../models/customer.dart';
+import 'font_data.dart';
 
 /// كشف حساب الزبون: نصي منسق (واتساب/SMS/نسخ) أو PDF — صاحب المحل يختار.
 class StatementService {
@@ -67,13 +70,13 @@ class StatementService {
   static Future<void> shareText(Customer c) =>
       Share.share(textStatement(c), subject: 'كشف حساب ${c.name}');
 
-  /// PDF عربي بخط Almarai مضمّن داخل التطبيق (assets/fonts) حتى تظهر
+  /// PDF عربي بخط Almarai مضمّن داخل التطبيق حتى تظهر
   /// العربية سليمة بدون إنترنت وبدون أشكال/نجوم الخط الافتراضي.
   static Future<void> sharePdf(Customer c) async {
     final regular = pw.Font.ttf(
-        await rootBundle.load('assets/fonts/Almarai-Regular.ttf'));
+        ByteData.sublistView(base64Decode(FontData.regular)));
     final bold =
-        pw.Font.ttf(await rootBundle.load('assets/fonts/Almarai-Bold.ttf'));
+        pw.Font.ttf(ByteData.sublistView(base64Decode(FontData.bold)));
     final entries = [...c.entries]..sort((a, b) => a.date.compareTo(b.date));
     final doc = pw.Document();
     final base = pw.TextStyle(font: regular, fontSize: 12);
