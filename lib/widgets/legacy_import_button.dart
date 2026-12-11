@@ -1,9 +1,9 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../app/format.dart';
 import '../models/customer.dart';
 import '../services/legacy_import.dart';
 import '../services/notification_service.dart';
+import '../services/system_file_picker.dart';
 
 /// زر «استيراد من التطبيق القديم»: يختار صاحب المحل ملف قاعدة
 /// بيانات تطبيقه الأول (SQLite أو JSON أو CSV)، فتظهر معاينة بعدد
@@ -38,19 +38,10 @@ class _LegacyImportButtonState extends State<LegacyImportButton> {
   Future<void> _pick() async {
     setState(() => _busy = true);
     try {
-      final picked = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['db', 'sqlite', 'sqlite3', 'json', 'csv'],
-        withData: true,
-      );
-      final file = picked?.files.single;
+      // منتقي نظام أصلي بلا حزمة file_picker (أُزيلت لتعارضها في البناء).
+      final file = await SystemFilePicker.pickLegacyDatabase();
       if (file == null) return;
-      final bytes = file.bytes;
-      if (bytes == null) {
-        _msg('تعذر قراءة الملف، جرّب نسخه إلى الجهاز أولًا.', long: true);
-        return;
-      }
-      final preview = await LegacyImportService.parse(file.name, bytes);
+      final preview = await LegacyImportService.parse(file.name, file.bytes);
       if (!mounted) return;
       final sure = await _previewDialog(preview);
       if (!sure || !mounted) return;
