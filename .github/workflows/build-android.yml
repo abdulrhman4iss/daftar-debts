@@ -213,7 +213,7 @@ jobs:
                       "}\n"
                   )
               with open(kts_path, "w", encoding="utf-8") as f:
-                  f.write(gradle.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36").replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 36").replace("android {", "android {
+                  f.write(gradle.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36").replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 36").replace("android {", "android {" + chr(10) + "    lint {" + chr(10) + "        checkReleaseBuilds = false" + chr(10) + "    }", 1))
      
          
      
@@ -234,7 +234,7 @@ jobs:
                       "}\n"
                   )
               with open(groovy_path, "w", encoding="utf-8") as f:
-                  f.write(gradle.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36").replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 36").replace("android {", "android {
+                  f.write(gradle.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36").replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 36").replace("android {", "android {" + chr(10) + "    lint {" + chr(10) + "        checkReleaseBuilds = false" + chr(10) + "    }", 1))
      
          
      
