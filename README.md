@@ -85,7 +85,6 @@ dependencies:
   google_sign_in: ^6.2.1
   googleapis: ^13.2.0
   googleapis_auth: ^1.6.0
-  flutter_local_notifications: ^17.2.3
   workmanager: ^0.5.2
   pdf: ^3.11.1
   printing: ^5.13.2

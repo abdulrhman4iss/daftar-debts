@@ -1,16 +1,26 @@
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:timezone/data/latest.dart' as tz_data;
-import 'package:timezone/timezone.dart' as tz;
 
-/// إشعارات النسخ الاحتياطي داخل التطبيق (flutter_local_notifications):
-/// - تنبيه مجدول يوميًا 12:30 ليلًا: «راح يتم تنفيذ النسخة الاحتياطية»
-/// - إشعار عند بدء النسخ (تلقائي أو يدوي)
-/// - إشعار نجاح فيه اسم الملف المؤرخ ومساره، أو إشعار فشل
+import 'cloud_notification_service.dart';
+
+/// إشعارات النسخ الاحتياطي — بلا مكتبة flutter_local_notifications
+/// وبلا timezone (حُذفتا نهائيًا من pubspec لتعارضهما في البناء).
+///
+/// التسليم بثلاث طبقات، وكلها لا تعارض النسخ نفسه:
+/// 1. إشعار نظام أندرويد عبر قناة MethodChannel أصلية
+///    `daftar/notifications` (NotificationManager في MainActivity).
+/// 2. طبقة سحابية بسيطة (CloudNotificationService): تسجيل الحدث
+///    محليًا دائمًا + POST اختياري لنقطة نهاية webhook إن ضُبطت،
+///    مع صندوق صادر تعيد مهمة WorkManager إرساله.
+/// 3. الجدولة اليومية عبر WorkManager (تنبيه 12:30 ليلًا قبل نسخة
+///    1:00) + تعويض عند فتح التطبيق.
+///
+/// نفس الواجهة السابقة تمامًا حتى لا يتغير أي مستدعٍ:
+/// تنبيه قبل النسخ، إشعار بدء، نجاح باسم الملف ومساره، فشل،
+/// وفشل Drive المستقل الذي لا يمر بصمت حتى لو أُوقفت الإشعارات.
 class NotificationService {
   static const _enabledKey = 'backup_notifications_enabled';
-  static const _channelId = 'daftar_backup';
-  static const _channelName = 'النسخ الاحتياطي';
+  static const _channel = MethodChannel('daftar/notifications');
   static const _reminderId = 1001;
   static const _startingId = 1002;
   static const _resultId = 1003;
@@ -18,8 +28,11 @@ class NotificationService {
   static const _restoreId = 1005;
   static const _importId = 1006;
 
-  static final FlutterLocalNotificationsPlugin _plugin =
-      FlutterLocalNotificationsPlugin();
+  static const _reminderTitle = '⏰ النسخ الاحتياطي اليومي';
+  static const _reminderBody = 'راح يتم تنفيذ النسخة الاحتياطية '
+      'الساعة 1:00 ليلًا في DB/ديون داخل جهازك، وتُرفع إلى '
+      'Google Drive/ديون إن كان حسابك مربوطًا.';
+
   static bool _initialized = false;
 
   static Future<bool> isEnabled() async {
@@ -35,7 +48,7 @@ class NotificationService {
       await scheduleDailyBackupReminder();
     } else {
       try {
-        await _plugin.cancel(_reminderId);
+        await _channel.invokeMethod('cancelDailyReminder');
       } catch (_) {}
     }
   }
@@ -46,18 +59,10 @@ class NotificationService {
       return;
     }
     try {
-      tz_data.initializeTimeZones();
-      const settings = InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-        iOS: DarwinInitializationSettings(
-          requestAlertPermission: false,
-          requestBadgePermission: false,
-          requestSoundPermission: false,
-        ),
-      );
-      await _plugin.initialize(settings);
-      _initialized = true;
       if (requestPermission) await _requestPermission();
+      _initialized = true;
+      // إعادة إرسال أي أحداث سحابية عالقة من قبل.
+      await CloudNotificationService.flushPending();
     } catch (_) {
       // الإشعارات ميزة مساعدة؛ فشلها لا يعطّل النسخ نفسه.
     }
@@ -65,66 +70,52 @@ class NotificationService {
 
   static Future<void> _requestPermission() async {
     try {
-      await _plugin
-          .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>()
-          ?.requestNotificationsPermission();
+      await _channel.invokeMethod('requestPermission');
     } catch (_) {}
   }
 
-  static NotificationDetails _details(String bigText) => NotificationDetails(
-        android: AndroidNotificationDetails(
-          _channelId,
-          _channelName,
-          channelDescription: 'إشعارات النسخ الاحتياطي اليومي واليدوي',
-          importance: Importance.high,
-          priority: Priority.high,
-          styleInformation: BigTextStyleInformation(bigText),
-        ),
-        iOS: const DarwinNotificationDetails(),
-      );
-
   static Future<void> _show(int id, String title, String body,
-      {bool force = false}) async {
+      {bool force = false, String kind = 'backup'}) async {
     // فشل Drive تنبيه مهم لا يمر بصمت حتى لو أوقف صاحب المحل
     // إشعارات النسخ العادية؛ يبقى خاضعًا لإذن إشعارات النظام.
     if (!force && !await isEnabled()) return;
     await init();
-    if (!_initialized) return;
+    // طبقة سحابية + سجل محلي: لا تفشل أبدًا ولا تعطل النسخ.
     try {
-      await _plugin.show(id, title, body, _details(body));
+      await CloudNotificationService.postEvent(
+          kind: kind, title: title, body: body);
+    } catch (_) {}
+    // إشعار نظام أندرويد عبر القناة الأصلية (بلا مكتبة).
+    try {
+      await _channel.invokeMethod('showNotification',
+          {'id': id, 'title': title, 'body': body});
     } catch (_) {}
   }
 
   /// تنبيه يومي قبل النسخ بنصف ساعة (12:30 ليلًا).
-  /// الجدولة غير دقيقة عمدًا حتى لا نطلب إذن المنبهات الدقيقة.
+  /// يُجدول أصليًا عبر AlarmManager في MainActivity، وتُعيده أيضًا
+  /// مهمة WorkManager اليومية (daftarBackupReminder) وتعويض الفتح،
+  /// فلا يعتمد على مكتبة جدولة خارجية.
   static Future<void> scheduleDailyBackupReminder() async {
     if (!await isEnabled()) return;
     await init();
-    if (!_initialized) return;
     try {
-      final now = DateTime.now();
-      var next = DateTime(now.year, now.month, now.day, 0, 30);
-      if (!next.isAfter(now)) next = next.add(const Duration(days: 1));
-      // نحسب اللحظة بالتوقيت المحلي ثم نحوّلها؛ التكرار اليومي
-      // بنفس وقت UTC يبقيها 12:30 محليًا (لا توقيت صيفي في اليمن).
-      final scheduled = tz.TZDateTime.from(next, tz.UTC);
-      await _plugin.cancel(_reminderId);
-      await _plugin.zonedSchedule(
-        _reminderId,
-        '⏰ النسخ الاحتياطي اليومي',
-        'راح يتم تنفيذ النسخة الاحتياطية الساعة 1:00 ليلًا '
-            'في DB/ديون داخل جهازك'
-            ' وتُرفع إلى Google Drive إن كان مربوطًا.',
-        scheduled,
-        _details('راح يتم تنفيذ النسخة الاحتياطية الساعة 1:00 ليلًا '
-            'في DB/ديون داخل جهازك، وتُرفع إلى Google Drive/ديون '
-            'إن كان حسابك مربوطًا.'),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        matchDateTimeComponents: DateTimeComponents.time,
-      );
+      await _channel.invokeMethod('scheduleDailyReminder', {
+        'hour': 0,
+        'minute': 30,
+        'title': _reminderTitle,
+        'body': _reminderBody,
+      });
     } catch (_) {}
   }
+
+  /// يعرض تنبيه 12:30 (تستدعيه مهمة WorkManager المجدولة).
+  static Future<void> showDailyReminder() => _show(
+        _reminderId,
+        _reminderTitle,
+        _reminderBody,
+        kind: 'reminder',
+      );
 
   static Future<void> backupStarting({bool manual = false}) => _show(
         _startingId,
@@ -134,6 +125,7 @@ class NotificationService {
                 'في DB/ديون بالتاريخ والوقت.'
             : 'راح يتم تنفيذ النسخة الاحتياطية اليومية الآن '
                 'في DB/ديون بالتاريخ والوقت.',
+        kind: 'backup_starting',
       );
 
   static Future<void> backupSucceeded(String fileName,
@@ -146,6 +138,7 @@ class NotificationService {
       _resultId,
       '✅ تمت النسخة الاحتياطية',
       'حُفظ الملف المرتب: $fileName\n$where',
+      kind: 'backup_succeeded',
     );
   }
 
@@ -171,6 +164,7 @@ class NotificationService {
       '⚠️ لم يُحفظ في Google Drive',
       lines.join('\n'),
       force: true,
+      kind: 'drive_failed',
     );
   }
 
@@ -179,6 +173,7 @@ class NotificationService {
         '⚠️ تعذر النسخ الاحتياطي',
         'لم تُحفظ النسخة هذه المرة. افتح التطبيق وجرّب '
             '«اعمل نسخة احتياطية الآن» من صفحة جوجل درايف.',
+        kind: 'backup_failed',
       );
 
   static Future<void> restoreSucceeded(String fileName,
@@ -190,6 +185,7 @@ class NotificationService {
             'الزبائن الآن: $customersCount'
             '${safetyPath == null ? '' : '\nنسخة أمان من حالتك قبل الاسترجاع: $safetyPath'}',
         force: true,
+        kind: 'restore_succeeded',
       );
 
   static Future<void> restoreFailed(String fileName, {String? reason}) =>
@@ -199,6 +195,7 @@ class NotificationService {
         'لم يتغير محتوى التطبيق. الملف: $fileName'
             '${reason == null ? '' : '\nالسبب: $reason'}',
         force: true,
+        kind: 'restore_failed',
       );
 
   static Future<void> importSucceeded(String fileName,
@@ -214,6 +211,7 @@ class NotificationService {
             '${skippedDuplicates == 0 ? '' : '، مكررة تُخطيت: $skippedDuplicates'}'
             '${safetyPath == null ? '' : '\nنسخة أمان قبل الاستيراد: $safetyPath'}',
         force: true,
+        kind: 'import_succeeded',
       );
 
   static Future<void> importFailed(String fileName, {String? reason}) =>
@@ -223,5 +221,10 @@ class NotificationService {
         'لم يتغير محتوى التطبيق. الملف: $fileName'
             '${reason == null ? '' : '\nالسبب: $reason'}',
         force: true,
+        kind: 'import_failed',
       );
+
+  /// سجل الإشعارات داخل التطبيق (لمن فاته إشعار نظام).
+  static Future<List<Map<String, Object?>>> inbox() =>
+      CloudNotificationService.inbox();
 }
