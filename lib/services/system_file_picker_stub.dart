@@ -9,4 +9,8 @@ class PickedFile {
 
 class SystemFilePicker {
   static Future<PickedFile?> pickLegacyDatabase() async => null;
+
+  static Future<PickedFile?> pickBackupFile() async => null;
+
+  static Future<bool> openBackupFolder() async => false;
 }

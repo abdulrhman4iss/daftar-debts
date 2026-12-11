@@ -7,7 +7,6 @@ import '../app/format.dart';
 import '../app/theme.dart';
 import '../models/customer.dart';
 import '../services/backup_service.dart';
-import '../services/drive_service.dart';
 import '../services/sms_service.dart';
 import '../services/store.dart';
 import '../services/update_service.dart';
@@ -18,7 +17,6 @@ import '../widgets/menu_actions.dart';
 import 'customer_screen.dart';
 import 'customers_screen.dart';
 import 'dashboard_screen.dart';
-import 'drive_screen.dart';
 import 'backup_list_screen.dart';
 import 'recurring_screen.dart';
 import 'reports_screen.dart';
@@ -434,22 +432,31 @@ class _HomeScreenState extends State<HomeScreen> {
                           () async {
                         final r = await BackupService.saveDatedBackup(
                             customers,
-                            interactiveDrive: true,
                             requestPermission: true,
                             manual: true);
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            duration:
-                                Duration(seconds: r.driveUploaded ? 4 : 10),
-                            content: Text(r.driveUploaded
-                                ? 'حُفظت النسخة ${r.fileName}'
-                                    '${r.localPath != null ? '\n${r.localPath}' : ''}'
-                                    '\nورُفعت إلى Google Drive/ديون ☁️'
-                                : '⚠️ لم يُحفظ في Google Drive'
-                                    '${r.localPath != null ? '\nحُفظ داخل الجهاز فقط: ${r.localPath}' : ''}'
-                                    '\nالسبب: ${r.driveReason ?? 'تعذر الرفع إلى Google Drive.'}'
-                                    '${r.driveAction == null ? '' : '\n${r.driveAction}'}'),
-                          ));
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(r.ok
+                              ? 'حُفظت النسخة ${r.fileName}'
+                                  '${r.localPath != null ? '\n${r.localPath}' : ''}'
+                              : '⚠️ تعذر حفظ النسخة — جرّب مجددًا'),
+                        ));
+                        // بعد النسخ: انتقال تلقائي إلى صفحة DB
+                        // وفتح مجموعة تاريخ اليوم.
+                        if (r.ok) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => BackupListScreen(
+                                customers: customers,
+                                initialDate: DateTime.now(),
+                                onImport: (restored) async {
+                                  setState(() => customers = restored);
+                                  await _save();
+                                },
+                              ),
+                            ),
+                          );
                         }
                       }),
                       tile(Icons.cloud_download_outlined,
@@ -467,32 +474,20 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         );
                       }),
-                      tile(Icons.cloud_outlined, 'جوجل درايف', () {
+                      tile(Icons.folder_open_outlined,
+                          'ملفات قاعدة البيانات — DB/ديون', () {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) =>
-                                DriveScreen(
-                                  customers: customers,
-                                  onImport: (restored) async {
-                                    setState(() => customers = restored);
-                                    await _save();
-                                  },
-                                ),
+                            builder: (_) => BackupListScreen(
+                              customers: customers,
+                              onImport: (restored) async {
+                                setState(() => customers = restored);
+                                await _save();
+                              },
+                            ),
                           ),
                         );
-                      }),
-                      tile(Icons.folder_open_outlined,
-                          'فتح ملفات Google Drive', () async {
-                        final r = await DriveService.openBackupFolder();
-                        if (!r.ok && context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            duration: const Duration(seconds: 10),
-                            content: Text('لم يُفتح Google Drive\n'
-                                '${r.reason ?? ''}'
-                                '${r.action == null ? '' : '\n${r.action}'}'),
-                          ));
-                        }
                       }),
                       section('البرنامج'),
                       tile(Icons.settings_rounded, 'إعدادات', () => _goTo(3)),

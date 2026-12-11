@@ -6,53 +6,15 @@ import '../app/theme.dart';
 import '../models/customer.dart';
 import 'store.dart';
 import 'backup_files.dart';
-import 'drive_service.dart';
 import 'notification_service.dart';
 
 class BackupResult {
-  BackupResult({
-    this.localPath,
-    this.driveUploaded = false,
-    this.fileName = '',
-    this.driveReason,
-    this.driveAction,
-    this.driveEmail,
-    this.driveFolderUrl,
-  });
+  BackupResult({this.localPath, this.fileName = ''});
   final String? localPath;
-  final bool driveUploaded;
   final String fileName;
 
-  /// عند فشل Drive: السبب والإرشاد، حتى تعرضهما الواجهة والإشعار
-  /// ولا يظن صاحب المحل أن النسخة وصلت إلى حسابه وهي لم تصل.
-  final String? driveReason;
-  final String? driveAction;
-  final String? driveEmail;
-  final String? driveFolderUrl;
-
-  bool get ok => localPath != null || driveUploaded;
-  bool get driveFailed => !driveUploaded;
+  bool get ok => localPath != null;
 }
-
-/// آخر حالة لرفع Drive، محفوظة لعرض تحذير واضح داخل التطبيق
-/// حتى لو فات صاحب المحل إشعار النظام أو كان التطبيق مغلقًا.
-class DriveBackupStatus {
-  const DriveBackupStatus({
-    required this.at,
-    required this.uploaded,
-    this.reason,
-    this.action,
-    this.email,
-    this.folderUrl,
-  });
-  final DateTime at;
-  final bool uploaded;
-  final String? reason;
-  final String? action;
-  final String? email;
-  final String? folderUrl;
-}
-
 
 /// محتوى نسخة احتياطية كامل: الزبائن وديونهم، قوالب التكرار،
 /// والإعدادات المحفوظة، حتى يرجع التطبيق كما كان بالضبط.
@@ -83,17 +45,12 @@ class RestoreResult {
   final String? reason;
 }
 
-/// النسخ الاحتياطي المؤرخ:
-/// محليًا في DB/ديون/<تاريخ اليوم>/ديون_<اليوم>_<التاريخ>_<الوقت>.json
-/// وعلى Google Drive صاحب المحل داخل مجلد «ديون» بنفس التقسيم والاسم.
+/// النسخ الاحتياطي المؤرخ — محلي فقط:
+/// في DB/ديون/<تاريخ اليوم>/ديون_<اليوم>_<التاريخ>_<الوقت>.json
+/// داخل الجهاز. صاحب المحل يرفع الملف بنفسه من مدير الملفات
+/// إلى Drive أو أي مكان، ويسترجعه لاحقًا من داخل التطبيق.
 class BackupService {
   static const _lastBackupKey = 'last_backup_at';
-  static const _driveStatusAtKey = 'last_drive_backup_at';
-  static const _driveStatusOkKey = 'last_drive_backup_ok';
-  static const _driveStatusReasonKey = 'last_drive_backup_reason';
-  static const _driveStatusActionKey = 'last_drive_backup_action';
-  static const _driveStatusEmailKey = 'last_drive_backup_email';
-  static const _driveStatusFolderUrlKey = 'last_drive_backup_folder_url';
 
   /// ملف مرتب منظم (JSON منسق بمسافات) لا نص مبعثر:
   /// بيانات وصفية واضحة ثم الزبائن وديونهم مرتبة.
@@ -144,11 +101,9 @@ class BackupService {
     return 'ديون_${day}_$stamp.json';
   }
 
-  /// حفظ نسخة مؤرخة الآن: محليًا دائمًا، وDrive إن كان مربوطًا
-  /// (أو تفاعليًا عند ضغط صاحب المحل زر الحفظ بنفسه).
+  /// حفظ نسخة مؤرخة الآن داخل الجهاز فقط (DB/ديون).
   static Future<BackupResult> saveDatedBackup(List<Customer> customers,
-      {bool interactiveDrive = false,
-      bool requestPermission = false,
+      {bool requestPermission = false,
       bool manual = false,
       bool notify = true}) async {
     final now = DateTime.now();
@@ -162,35 +117,15 @@ class BackupService {
       final contents = await encodeFull(customers);
       final localPath = await saveLocalBackupFile(contents, fileName, folder,
           requestPermission: requestPermission);
-      final driveResult = await DriveService.uploadBackup(
-          contents, fileName, folder,
-          interactive: interactiveDrive);
-      final result = BackupResult(
-        localPath: localPath,
-        driveUploaded: driveResult.ok,
-        fileName: fileName,
-        driveReason: driveResult.reason,
-        driveAction: driveResult.action,
-        driveEmail: driveResult.email,
-        driveFolderUrl: driveResult.folderUrl,
-      );
-      await _rememberDriveStatus(now, driveResult);
+      final result = BackupResult(localPath: localPath, fileName: fileName);
       if (result.ok) {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_lastBackupKey, now.toIso8601String());
       }
       if (notify) {
-        if (!driveResult.ok) {
-          // أهم قاعدة: نجاح الحفظ المحلي لا يخفي فشل Drive.
-          await NotificationService.driveBackupFailed(
-            fileName: fileName,
-            localPath: localPath,
-            reason: driveResult.reason,
-            action: driveResult.action,
-          );
-        } else if (result.ok) {
+        if (result.ok) {
           await NotificationService.backupSucceeded(fileName,
-              localPath: localPath, driveUploaded: true);
+              localPath: localPath);
         } else {
           await NotificationService.backupFailed();
         }
@@ -200,39 +135,6 @@ class BackupService {
       if (notify) await NotificationService.backupFailed();
       return BackupResult(fileName: fileName);
     }
-  }
-
-  static Future<void> _rememberDriveStatus(
-      DateTime at, DriveOperationResult result) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_driveStatusAtKey, at.toIso8601String());
-    await prefs.setBool(_driveStatusOkKey, result.ok);
-    Future<void> put(String key, String? value) async {
-      if (value == null || value.isEmpty) {
-        await prefs.remove(key);
-      } else {
-        await prefs.setString(key, value);
-      }
-    }
-
-    await put(_driveStatusReasonKey, result.reason);
-    await put(_driveStatusActionKey, result.action);
-    await put(_driveStatusEmailKey, result.email);
-    await put(_driveStatusFolderUrlKey, result.folderUrl);
-  }
-
-  static Future<DriveBackupStatus?> lastDriveStatus() async {
-    final prefs = await SharedPreferences.getInstance();
-    final at = DateTime.tryParse(prefs.getString(_driveStatusAtKey) ?? '');
-    if (at == null) return null;
-    return DriveBackupStatus(
-      at: at,
-      uploaded: prefs.getBool(_driveStatusOkKey) ?? false,
-      reason: prefs.getString(_driveStatusReasonKey),
-      action: prefs.getString(_driveStatusActionKey),
-      email: prefs.getString(_driveStatusEmailKey),
-      folderUrl: prefs.getString(_driveStatusFolderUrlKey),
-    );
   }
 
   static Future<DateTime?> lastBackupAt() async {
@@ -253,18 +155,6 @@ class BackupService {
     return raw == null ? null : decode(raw);
   }
 
-  static Future<List<Customer>?> restoreFromDrive(
-      {bool interactive = true}) async {
-    final raw =
-        await DriveService.downloadLatestBackup(interactive: interactive);
-    return raw == null ? null : decode(raw);
-  }
-
-  /// قائمة نسخ Drive مرتبة من الأحدث، لاختيار ملف بعينه.
-  static Future<({List<DriveBackupInfo> files, DriveOperationResult? error})>
-      driveBackups({bool interactive = true}) =>
-          DriveService.listBackups(interactive: interactive);
-
   /// استرجاع ملف محلي محدد من DB/ديون بالضغط عليه.
   static Future<RestoreResult> restoreLocalFile(
       LocalBackupInfo file, List<Customer> current) async {
@@ -278,16 +168,12 @@ class BackupService {
     return restoreFromRaw(raw, file.name, current);
   }
 
-  /// استرجاع ملف محدد من Drive/ديون بالضغط عليه.
-  static Future<RestoreResult> restoreDriveFile(
-      DriveBackupInfo file, List<Customer> current) async {
-    final got = await DriveService.downloadBackup(file.id);
-    if (got.contents == null) {
-      final reason = got.error?.reason ?? 'تعذر تنزيل الملف من Google Drive.';
-      await NotificationService.restoreFailed(file.name, reason: reason);
-      return RestoreResult(ok: false, reason: reason);
-    }
-    return restoreFromRaw(got.contents!, file.name, current);
+  /// استرجاع ملف نسخة اختاره صاحب المحل من منتقي الملفات
+  /// (من DB/ديون أو أي مكان آخر): يُقرأ كنص ثم يمر بنفس طريق
+  /// الاسترجاع — تأكيد في الواجهة، نسخة أمان، ثم استبدال كامل.
+  static Future<RestoreResult> restorePickedBackup(
+      String fileName, String raw, List<Customer> current) {
+    return restoreFromRaw(raw, fileName, current);
   }
 
   /// قلب الاسترجاع: نسخة أمان من الحالة الحالية أولًا، ثم استبدال

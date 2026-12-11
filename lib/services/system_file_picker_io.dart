@@ -16,6 +16,22 @@ class PickedFile {
 class SystemFilePicker {
   static const _channel = MethodChannel('daftar/file_picker');
 
+  /// اختيار ملف نسخة احتياطية (JSON) من أي مكان في الجهاز،
+  /// لاسترجاعه من داخل التطبيق. نفس منتقي النظام الأصلي.
+  static Future<PickedFile?> pickBackupFile() => pickLegacyDatabase();
+
+  /// فتح مجلد DB/ديون في مدير ملفات النظام (قناة أصلية
+  /// `openBackupFolder` في MainActivity)، حتى يرفع صاحب المحل
+  /// الملف بنفسه إلى Drive أو أي مكان.
+  static Future<bool> openBackupFolder() async {
+    try {
+      final ok = await _channel.invokeMethod<bool>('openBackupFolder');
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<PickedFile?> pickLegacyDatabase() async {
     try {
       final result = await _channel.invokeMethod<Map<Object?, Object?>>(

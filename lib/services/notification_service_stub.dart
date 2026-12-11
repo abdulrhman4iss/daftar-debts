@@ -8,13 +8,7 @@ class NotificationService {
   static Future<void> showDailyReminder() async {}
   static Future<void> backupStarting({bool manual = false}) async {}
   static Future<void> backupSucceeded(String fileName,
-      {String? localPath, bool driveUploaded = false}) async {}
-  static Future<void> driveBackupFailed({
-    required String fileName,
-    String? localPath,
-    String? reason,
-    String? action,
-  }) async {}
+      {String? localPath}) async {}
   static Future<void> backupFailed() async {}
   static Future<void> restoreSucceeded(String fileName,
       {required int customersCount, String? safetyPath}) async {}

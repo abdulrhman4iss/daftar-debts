@@ -77,24 +77,30 @@ class SettingsScreen extends StatelessWidget {
               leading: const Icon(Icons.upload_outlined),
               title: const Text('اعمل نسخة احتياطية الآن'),
               subtitle: const Text(
-                  'حفظ ملف مؤرخ في DB/ديون داخل الجهاز ورفعه إلى Google Drive'),
+                  'حفظ ملف مؤرخ في DB/ديون داخل الجهاز، ثم الانتقال '
+                  'إلى صفحة الملفات وفتح مجموعة تاريخ اليوم'),
               onTap: () async {
                 final r = await BackupService.saveDatedBackup(customers,
-                    interactiveDrive: true,
                     requestPermission: true,
                     manual: true);
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    duration: Duration(seconds: r.driveUploaded ? 4 : 10),
-                    content: Text(r.driveUploaded
-                        ? 'حُفظت النسخة ${r.fileName}'
-                            '${r.localPath != null ? '\n${r.localPath}' : ''}'
-                            '\nورُفعت إلى Google Drive/ديون ☁️'
-                        : '⚠️ لم يُحفظ في Google Drive'
-                            '${r.localPath != null ? '\nحُفظ داخل الجهاز فقط: ${r.localPath}' : ''}'
-                            '\nالسبب: ${r.driveReason ?? 'تعذر الرفع إلى Google Drive.'}'
-                            '${r.driveAction == null ? '' : '\n${r.driveAction}'}'),
-                  ));
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(r.ok
+                      ? 'حُفظت النسخة ${r.fileName}'
+                          '${r.localPath != null ? '\n${r.localPath}' : ''}'
+                      : '⚠️ تعذر حفظ النسخة — جرّب مجددًا'),
+                ));
+                if (r.ok) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => BackupListScreen(
+                        customers: customers,
+                        initialDate: DateTime.now(),
+                        onImport: onImport,
+                      ),
+                    ),
+                  );
                 }
               },
             ),
@@ -104,7 +110,7 @@ class SettingsScreen extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.download_outlined),
               title: const Text('استرجاع قاعدة البيانات'),
-              subtitle: const Text('اختر ملف نسخة من الجهاز أو Drive لاسترجاعه'),
+              subtitle: const Text('اختر ملف نسخة من DB/ديون أو من الملفات لاسترجاعه'),
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -123,8 +129,9 @@ class SettingsScreen extends StatelessWidget {
           padding: EdgeInsets.only(top: 8),
           child: Text(
             'تُحفظ نسخة مؤرخة تلقائيًا كل يوم الساعة 1:00 ليلًا في '
-            'DB/ديون داخل الجهاز، وتُرفع إلى Google Drive صاحب المحل '
-            'داخل مجلد «ديون» بعد ربط حسابه من صفحة جوجل درايف.',
+            'DB/ديون داخل الجهاز. ومن صفحة الملفات تقدر تفتح '
+            'المجلد في ملفات تلفونك وترفع أي نسخة بنفسك إلى '
+            'Drive أو أي مكان، وتسترجعها لاحقًا من داخل التطبيق.',
             style: TextStyle(color: Colors.grey, fontSize: 12.5),
           ),
         ),

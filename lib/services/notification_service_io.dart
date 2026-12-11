@@ -16,22 +16,19 @@ import 'cloud_notification_service.dart';
 ///    1:00) + تعويض عند فتح التطبيق.
 ///
 /// نفس الواجهة السابقة تمامًا حتى لا يتغير أي مستدعٍ:
-/// تنبيه قبل النسخ، إشعار بدء، نجاح باسم الملف ومساره، فشل،
-/// وفشل Drive المستقل الذي لا يمر بصمت حتى لو أُوقفت الإشعارات.
+/// تنبيه قبل النسخ، إشعار بدء، نجاح باسم الملف ومساره، فشل.
 class NotificationService {
   static const _enabledKey = 'backup_notifications_enabled';
   static const _channel = MethodChannel('daftar/notifications');
   static const _reminderId = 1001;
   static const _startingId = 1002;
   static const _resultId = 1003;
-  static const _driveFailureId = 1004;
   static const _restoreId = 1005;
   static const _importId = 1006;
 
   static const _reminderTitle = '⏰ النسخ الاحتياطي اليومي';
   static const _reminderBody = 'راح يتم تنفيذ النسخة الاحتياطية '
-      'الساعة 1:00 ليلًا في DB/ديون داخل جهازك، وتُرفع إلى '
-      'Google Drive/ديون إن كان حسابك مربوطًا.';
+      'الساعة 1:00 ليلًا في DB/ديون داخل جهازك.';
 
   static bool _initialized = false;
 
@@ -76,8 +73,6 @@ class NotificationService {
 
   static Future<void> _show(int id, String title, String body,
       {bool force = false, String kind = 'backup'}) async {
-    // فشل Drive تنبيه مهم لا يمر بصمت حتى لو أوقف صاحب المحل
-    // إشعارات النسخ العادية؛ يبقى خاضعًا لإذن إشعارات النظام.
     if (!force && !await isEnabled()) return;
     await init();
     // طبقة سحابية + سجل محلي: لا تفشل أبدًا ولا تعطل النسخ.
@@ -129,10 +124,9 @@ class NotificationService {
       );
 
   static Future<void> backupSucceeded(String fileName,
-      {String? localPath, bool driveUploaded = false}) {
+      {String? localPath}) {
     final where = [
       if (localPath != null) 'داخل الجهاز: $localPath',
-      if (driveUploaded) 'ورُفعت إلى Google Drive/ديون ☁️',
     ].join('\n');
     return _show(
       _resultId,
@@ -142,37 +136,11 @@ class NotificationService {
     );
   }
 
-  /// إشعار مستقل وواضح عند حفظ النسخة محليًا وفشل رفعها إلى Drive،
-  /// أو عند فشل الرفع لأي سبب. لا يُستبدل بإشعار نجاح مضلل.
-  static Future<void> driveBackupFailed({
-    required String fileName,
-    String? localPath,
-    String? reason,
-    String? action,
-  }) {
-    final lines = [
-      'الملف: $fileName',
-      if (localPath != null) 'حُفظ داخل الجهاز في: $localPath',
-      if (localPath == null) 'لم تكتمل النسخة داخل الجهاز أيضًا.',
-      'السبب: ${reason ?? 'تعذر رفع النسخة إلى Google Drive.'}',
-      action ??
-          'افتح صفحة جوجل درايف في التطبيق، اربط حساب صاحب المحل '
-              'أو تحقق من الإنترنت، ثم اضغط «اعمل نسخة احتياطية الآن».',
-    ];
-    return _show(
-      _driveFailureId,
-      '⚠️ لم يُحفظ في Google Drive',
-      lines.join('\n'),
-      force: true,
-      kind: 'drive_failed',
-    );
-  }
-
   static Future<void> backupFailed() => _show(
         _resultId,
         '⚠️ تعذر النسخ الاحتياطي',
         'لم تُحفظ النسخة هذه المرة. افتح التطبيق وجرّب '
-            '«اعمل نسخة احتياطية الآن» من صفحة جوجل درايف.',
+            '«اعمل نسخة احتياطية الآن» من القائمة الجانبية.',
         kind: 'backup_failed',
       );
 
