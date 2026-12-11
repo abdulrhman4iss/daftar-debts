@@ -214,9 +214,9 @@ jobs:
                   )
               with open(kts_path, "w", encoding="utf-8") as f:
                   f.write(gradle.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36").replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 36").replace("android {", "android {
-    lint {
-        checkReleaseBuilds = false
-    }", 1))
+     
+         
+     
               print(kts_path + " updated: core library desugaring enabled")
           elif os.path.exists(groovy_path):
               with open(groovy_path, encoding="utf-8") as f:
@@ -235,9 +235,9 @@ jobs:
                   )
               with open(groovy_path, "w", encoding="utf-8") as f:
                   f.write(gradle.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36").replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 36").replace("android {", "android {
-    lint {
-        checkReleaseBuilds = false
-    }", 1))
+     
+         
+     
               print(groovy_path + " updated: core library desugaring enabled")
           else:
               sys.exit("Neither build.gradle.kts nor build.gradle found in android/app")
