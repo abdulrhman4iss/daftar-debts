@@ -401,7 +401,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Row(children: [
                     const DaftarLogo(size: 58),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [

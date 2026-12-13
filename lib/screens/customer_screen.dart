@@ -138,7 +138,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: c.balance > 0
-                    ? [const daftarOrange, daftarDeepOrange]
+                    ? const [daftarOrange, daftarDeepOrange]
                     : [const Color(0xFF66BB6A), const Color(0xFF2E7D32)],
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,

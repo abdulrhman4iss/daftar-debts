@@ -42,7 +42,7 @@ class ReportsScreen extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: color == null
-                ? [const daftarOrange, daftarDeepOrange]
+                ? const [daftarOrange, daftarDeepOrange]
                 : [color, color.withValues(alpha: 0.75)],
             begin: Alignment.topRight,
             end: Alignment.bottomLeft,
