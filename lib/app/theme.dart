@@ -1,15 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// هوية عامة هادئة لجميع الأنشطة التجارية:
-/// أخضر مزرقّ موثوق + رمادي مزرقّ محايد، بلا ألوان صارخة.
-/// أسماء الثوابت القديمة باقية حتى لا تتغير بقية الملفات.
-const daftarOrange = Color(0xFF14919B); // الأساسي
-const daftarDeepOrange = Color(0xFF0B6E75); // الأساسي الداكن
-const daftarAmber = Color(0xFF7FC8BC); // لمسة فاتحة
-const daftarCoral = Color(0xFF5B8DB8); // ثانوي هادئ
-const daftarTeal = Color(0xFF2E7D6B);
-const daftarInk = Color(0xFF16323A);
+/// الألوان الأصلية للتطبيق: برتقالي دافئ كما كانت قبل v0.4.0.
+const daftarOrange = Color(0xFFF57C00);
+const daftarDeepOrange = Color(0xFFE65100);
+const daftarAmber = Color(0xFFFFB74D);
+const daftarCoral = Color(0xFFFF7043);
+const daftarTeal = Color(0xFF00897B);
+const daftarInk = Color(0xFF2B1B12);
+
+/// أحمر الديون وأخضر السداد بدرجات واضحة في الوضعين.
+Color daftarDebtColor(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFFFF8A80)
+        : Colors.red.shade700;
+Color daftarPaidColor(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFF81C784)
+        : Colors.green.shade700;
 
 /// مسافات موحدة في كل الصفحات.
 abstract final class DaftarSpacing {
@@ -54,8 +62,8 @@ class DaftarLogo extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: dark
-              ? const [Color(0xFF1B7F86), Color(0xFF0E4A52)]
-              : const [Color(0xFF14919B), Color(0xFF0B6E75)],
+              ? const [Color(0xFFF57C00), Color(0xFFE65100)]
+              : const [Color(0xFFF57C00), Color(0xFFE65100)],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
@@ -85,7 +93,7 @@ class DaftarLogo extends StatelessWidget {
   }
 }
 
-/// خلفية هادئة متدرجة بلا Blur ولا توهجات ثقيلة — خفيفة وسلسة.
+/// الخلفية الدافئة الأصلية المتدرجة، بلا Blur ولا توهجات ثقيلة.
 class DaftarBackground extends StatelessWidget {
   const DaftarBackground({super.key, required this.child});
 
@@ -98,10 +106,19 @@ class DaftarBackground extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: dark
-              ? const [Color(0xFF122127), Color(0xFF0D171C)]
-              : const [Color(0xFFEAF3F2), Color(0xFFF7FAF9)],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
+              ? const [
+                  Color(0xFF241610),
+                  Color(0xFF17110D),
+                  Color(0xFF100D0B),
+                ]
+              : const [
+                  Color(0xFFFFE7C7),
+                  Color(0xFFFFF6EA),
+                  Color(0xFFFFFBF4),
+                ],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          stops: const [0, 0.48, 1],
         ),
       ),
       child: child,
@@ -114,25 +131,42 @@ ThemeData daftarTheme(Brightness brightness) {
   final scheme = ColorScheme.fromSeed(
     seedColor: daftarOrange,
     brightness: brightness,
-    primary: dark ? const Color(0xFF63C7C2) : daftarDeepOrange,
-    onPrimary: dark ? const Color(0xFF06333A) : Colors.white,
-    secondary: dark ? const Color(0xFF9DB8CC) : daftarCoral,
-    tertiary: dark ? daftarAmber : daftarTeal,
-    surface: dark ? const Color(0xFF18262D) : Colors.white,
-    onSurface: dark ? const Color(0xFFE8F1F2) : daftarInk,
-    onSurfaceVariant: dark ? const Color(0xFFB7C9CD) : const Color(0xFF4C646B),
+    primary: dark ? const Color(0xFFFFB74D) : daftarDeepOrange,
+    onPrimary: dark ? const Color(0xFF2B1B12) : Colors.white,
+    secondary: daftarTeal,
+    tertiary: daftarCoral,
+    surface: dark ? const Color(0xFF2A1E16) : Colors.white,
+    onSurface: dark ? const Color(0xFFFFF3E0) : daftarInk,
+    onSurfaceVariant: dark ? const Color(0xFFD8C3B0) : const Color(0xFF6D4C41),
   );
-  final cardColor = dark ? const Color(0xFF18262D) : Colors.white;
+  // أسطح زجاجية شفافة فوق التدرج الدافئ، بحدود مضيئة ونص واضح.
+  final cardColor = dark
+      ? const Color(0xFF2A1E16).withValues(alpha: 0.68)
+      : Colors.white.withValues(alpha: 0.72);
   final outline = dark
-      ? Colors.white.withValues(alpha: 0.12)
-      : const Color(0xFFD5E3E1);
+      ? Colors.white.withValues(alpha: 0.24)
+      : const Color(0xFFFFCC80).withValues(alpha: 0.85);
 
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
     colorScheme: scheme,
+    textTheme: TextTheme(
+      displaySmall: TextStyle(color: scheme.onSurface),
+      headlineSmall: TextStyle(color: scheme.onSurface),
+      titleLarge: TextStyle(color: scheme.onSurface),
+      titleMedium: TextStyle(color: scheme.onSurface),
+      titleSmall: TextStyle(color: scheme.onSurface),
+      bodyLarge: TextStyle(color: scheme.onSurface),
+      bodyMedium: TextStyle(color: scheme.onSurface),
+      bodySmall: TextStyle(color: scheme.onSurfaceVariant),
+      labelLarge: TextStyle(color: scheme.onSurface),
+      labelMedium: TextStyle(color: scheme.onSurface),
+      labelSmall: TextStyle(color: scheme.onSurfaceVariant),
+    ),
+    iconTheme: IconThemeData(color: scheme.onSurface),
     scaffoldBackgroundColor:
-        dark ? const Color(0xFF0D171C) : const Color(0xFFF2F7F6),
+        dark ? const Color(0xFF17110D) : const Color(0xFFFFF6EA),
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent,
       elevation: 0,
@@ -157,8 +191,8 @@ ThemeData daftarTheme(Brightness brightness) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: dark ? const Color(0xFF63C7C2) : daftarDeepOrange,
-        foregroundColor: dark ? const Color(0xFF06333A) : Colors.white,
+        backgroundColor: daftarDeepOrange,
+        foregroundColor: Colors.white,
         elevation: 0,
         minimumSize: const Size(48, 50),
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18),
@@ -168,7 +202,7 @@ ThemeData daftarTheme(Brightness brightness) {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: dark ? const Color(0xFF63C7C2) : daftarDeepOrange,
+        foregroundColor: dark ? const Color(0xFFFFB74D) : daftarDeepOrange,
         side: BorderSide(color: outline, width: 1.2),
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
@@ -178,7 +212,7 @@ ThemeData daftarTheme(Brightness brightness) {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: dark ? const Color(0xFF63C7C2) : daftarDeepOrange,
+        foregroundColor: dark ? const Color(0xFFFFB74D) : daftarDeepOrange,
         minimumSize: const Size(48, 44),
         textStyle: const TextStyle(fontWeight: FontWeight.w800),
       ),
@@ -186,9 +220,9 @@ ThemeData daftarTheme(Brightness brightness) {
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
         selectedBackgroundColor:
-            dark ? const Color(0xFF1E4A52) : const Color(0xFFD9ECEA),
+            dark ? const Color(0xFF4A2C17) : const Color(0xFFFFE0B2),
         selectedForegroundColor:
-            dark ? const Color(0xFFE8F1F2) : daftarDeepOrange,
+            dark ? const Color(0xFFFFF3E0) : daftarDeepOrange,
         foregroundColor: scheme.onSurfaceVariant,
         side: BorderSide(color: outline),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
@@ -208,10 +242,12 @@ ThemeData daftarTheme(Brightness brightness) {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide(
-            color: dark ? const Color(0xFF63C7C2) : daftarOrange, width: 1.6),
+            color: dark ? const Color(0xFFFFB74D) : daftarOrange, width: 1.6),
       ),
       filled: true,
-      fillColor: dark ? const Color(0xFF1D2E36) : Colors.white,
+      fillColor: dark
+          ? const Color(0xFF33251B).withValues(alpha: 0.72)
+          : Colors.white.withValues(alpha: 0.78),
       labelStyle: TextStyle(color: scheme.onSurfaceVariant),
       hintStyle: TextStyle(color: scheme.onSurfaceVariant),
     ),
@@ -227,8 +263,8 @@ ThemeData daftarTheme(Brightness brightness) {
     ),
     chipTheme: ChipThemeData(
       backgroundColor: cardColor,
-      selectedColor: dark ? const Color(0xFF1E4A52) : const Color(0xFFD9ECEA),
-      checkmarkColor: dark ? const Color(0xFF63C7C2) : daftarDeepOrange,
+      selectedColor: dark ? const Color(0xFF4A2C17) : const Color(0xFFFFE0B2),
+      checkmarkColor: dark ? const Color(0xFFFFB74D) : daftarDeepOrange,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       side: BorderSide(color: outline),
       labelStyle: TextStyle(
@@ -243,12 +279,12 @@ ThemeData daftarTheme(Brightness brightness) {
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? (dark ? const Color(0xFF1B7F86) : daftarOrange)
+            ? (dark ? const Color(0xFFF57C00) : daftarOrange)
             : scheme.surfaceContainerHighest,
       ),
     ),
     listTileTheme: ListTileThemeData(
-      iconColor: dark ? const Color(0xFF63C7C2) : daftarDeepOrange,
+      iconColor: dark ? const Color(0xFFFFB74D) : daftarDeepOrange,
       contentPadding:
           const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       minVerticalPadding: 10,
@@ -256,13 +292,17 @@ ThemeData daftarTheme(Brightness brightness) {
     ),
     dividerTheme: DividerThemeData(color: outline, thickness: 1, space: 1),
     dialogTheme: DialogThemeData(
-      backgroundColor: dark ? const Color(0xFF18262D) : Colors.white,
+      backgroundColor: dark
+          ? const Color(0xFF2A1E16).withValues(alpha: 0.92)
+          : Colors.white.withValues(alpha: 0.94),
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: dark ? const Color(0xFF18262D) : Colors.white,
+      backgroundColor: dark
+          ? const Color(0xFF2A1E16).withValues(alpha: 0.94)
+          : Colors.white.withValues(alpha: 0.95),
       surfaceTintColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
@@ -270,19 +310,23 @@ ThemeData daftarTheme(Brightness brightness) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: dark ? const Color(0xFF24404A) : daftarInk,
+      backgroundColor: dark ? const Color(0xFF3A281B) : daftarInk,
       contentTextStyle: const TextStyle(color: Colors.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
     drawerTheme: DrawerThemeData(
-      backgroundColor: dark ? const Color(0xFF122127) : const Color(0xFFF7FAF9),
+      backgroundColor: dark
+          ? const Color(0xFF241A12).withValues(alpha: 0.88)
+          : const Color(0xFFFFFBF5).withValues(alpha: 0.90),
       surfaceTintColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.horizontal(left: Radius.circular(28)),
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: dark ? const Color(0xFF1D2E36) : Colors.white,
+      color: dark
+          ? const Color(0xFF33251B).withValues(alpha: 0.94)
+          : Colors.white.withValues(alpha: 0.95),
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),

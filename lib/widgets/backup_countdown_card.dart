@@ -44,7 +44,7 @@ class _BackupCountdownCardState extends State<BackupCountdownCard> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF0B6E75), Color(0xFF16323A)],
+          colors: [Color(0xFF6D3B16), Color(0xFF263238), Color(0xFF102027)],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),

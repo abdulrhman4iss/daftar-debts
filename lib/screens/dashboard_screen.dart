@@ -103,7 +103,7 @@ class DashboardScreen extends StatelessWidget {
               title: 'ديون اليوم',
               value: fmt(sumOnDay(customers, now, debt: true)),
               icon: Icons.trending_up,
-              color: Colors.red.shade600,
+              color: daftarDebtColor(context),
             ),
           ),
           const SizedBox(width: 12),
@@ -112,7 +112,7 @@ class DashboardScreen extends StatelessWidget {
               title: 'مدفوعات اليوم',
               value: fmt(sumOnDay(customers, now, debt: false)),
               icon: Icons.payments_outlined,
-              color: Colors.green.shade600,
+              color: daftarPaidColor(context),
             ),
           ),
         ]),
@@ -170,8 +170,8 @@ class DashboardScreen extends StatelessWidget {
                             ? Icons.arrow_upward
                             : Icons.arrow_downward,
                         color: recent[i].entry.isDebt
-                            ? Colors.red.shade600
-                            : Colors.green.shade600,
+                            ? daftarDebtColor(context)
+                            : daftarPaidColor(context),
                         size: 19,
                       ),
                     ),

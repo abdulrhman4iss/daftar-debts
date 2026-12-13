@@ -76,7 +76,7 @@ Future<bool> confirmDialog(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('إلغاء')),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: Colors.red),
+          style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
           onPressed: () => Navigator.pop(ctx, true),
           child: Text(confirmLabel),
         ),

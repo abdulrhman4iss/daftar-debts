@@ -297,8 +297,8 @@ class _NightlyBackupCardState extends State<_NightlyBackupCard>
     final color = ok == null
         ? Theme.of(context).colorScheme.onSurfaceVariant
         : ok
-            ? Colors.green.shade600
-            : Colors.red.shade600;
+            ? daftarPaidColor(context)
+            : daftarDebtColor(context);
     return Row(
       children: [
         Icon(

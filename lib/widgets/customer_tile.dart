@@ -40,7 +40,7 @@ class CustomerTile extends StatelessWidget {
             ),
             boxShadow: [
               BoxShadow(
-                color: Color(0x2214919B),
+                color: Color(0x33E65100),
                 blurRadius: 4,
                 offset: Offset(0, 4),
               ),
@@ -68,9 +68,11 @@ class CustomerTile extends StatelessWidget {
                 color: Colors.red.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(999),
               ),
-              child: const Text('متأخر',
+              child: Text('متأخر',
                   style: TextStyle(
-                      color: Colors.red, fontSize: 11, fontWeight: FontWeight.w700)),
+                      color: daftarDebtColor(context),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700)),
             ),
           ],
         ]),
@@ -89,8 +91,8 @@ class CustomerTile extends StatelessWidget {
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
                   color: c.balance > 0
-                      ? Colors.red.shade600
-                      : Colors.green.shade600,
+                      ? daftarDebtColor(context)
+                      : daftarPaidColor(context),
                 ),
               ),
               Text(c.balance > 0 ? 'المتبقي' : 'مسدد',

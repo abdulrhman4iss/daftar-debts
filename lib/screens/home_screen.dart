@@ -378,19 +378,19 @@ class _HomeScreenState extends State<HomeScreen> {
               gradient: LinearGradient(
                 colors: dark
                     ? [
-                        const Color(0xFF122127),
-                        const Color(0xFF0D171C),
+                        const Color(0xFF241A12),
+                        const Color(0xFF17110D),
                       ]
                     : [
-                        const Color(0xFFEAF3F2),
-                        const Color(0xFFF7FAF9),
+                        const Color(0xFFFFF3E0),
+                        const Color(0xFFFFFBF5),
                       ],
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
               ),
               border: Border(
                 left: BorderSide(
-                  color: dark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFD5E3E1),
+                  color: dark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFFFE0B2),
                 ),
               ),
             ),

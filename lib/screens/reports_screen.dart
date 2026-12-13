@@ -73,7 +73,7 @@ class ReportsScreen extends StatelessWidget {
                 (debt ? Colors.red : Colors.green).withValues(alpha: 0.12),
             child: Icon(
               icon ?? (debt ? Icons.arrow_upward : Icons.arrow_downward),
-              color: debt ? Colors.red.shade600 : Colors.green.shade600,
+              color: debt ? daftarDebtColor(context) : daftarPaidColor(context),
               size: 19,
             ),
           ),
@@ -83,7 +83,7 @@ class ReportsScreen extends StatelessWidget {
           trailing: Text(fmt(value),
               style: TextStyle(
                   fontWeight: FontWeight.w900,
-                  color: debt ? Colors.red.shade600 : Colors.green.shade700)),
+                  color: debt ? daftarDebtColor(context) : daftarPaidColor(context))),
         ),
       );
 

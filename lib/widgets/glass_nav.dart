@@ -8,7 +8,7 @@ class GlassNavItem {
   final String label;
 }
 
-/// شريط أيقونات سفلي هادئ بلا Blur، الأيقونة المختارة تكبر وتتلون.
+/// شريط سفلي زجاجي شفاف بلا Blur، الأيقونة المختارة تكبر وتتلون.
 class GlassNav extends StatelessWidget {
   const GlassNav({
     super.key,
@@ -34,19 +34,19 @@ class GlassNav extends StatelessWidget {
                 gradient: LinearGradient(
                   colors: dark
                       ? [
-                          const Color(0xFF1D2E36),
-                          const Color(0xFF16242B),
+                          const Color(0xFF33251B).withValues(alpha: 0.78),
+                          const Color(0xFF241A12).withValues(alpha: 0.72),
                         ]
                       : [
-                          Colors.white,
-                          const Color(0xFFEAF3F2),
+                          Colors.white.withValues(alpha: 0.80),
+                          const Color(0xFFFFF3E0).withValues(alpha: 0.74),
                         ],
                   begin: Alignment.topRight,
                   end: Alignment.bottomLeft,
                 ),
                 borderRadius: BorderRadius.circular(30),
                 border: Border.all(
-                  color: dark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFD5E3E1),
+                  color: dark ? Colors.white.withValues(alpha: 0.26) : const Color(0xFFFFCC80).withValues(alpha: 0.9),
                 ),
                 boxShadow: [
                   BoxShadow(

@@ -49,7 +49,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           ),
           ListTile(
-            leading: const Icon(Icons.chat_outlined, color: Colors.green),
+            leading: Icon(Icons.chat_outlined, color: daftarPaidColor(context)),
             title: const Text('واتساب'),
             subtitle: Text(c.phone.isEmpty
                 ? 'اختر العميل من واتساب'
@@ -258,8 +258,8 @@ class _CustomerScreenState extends State<CustomerScreen> {
                                 ? Icons.arrow_upward
                                 : Icons.arrow_downward,
                             color: e.isDebt
-                                ? Colors.red.shade600
-                                : Colors.green.shade600,
+                                ? daftarDebtColor(context)
+                                : daftarPaidColor(context),
                             size: 19,
                           ),
                         ),

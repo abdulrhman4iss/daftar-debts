@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../app/format.dart';
+import '../app/theme.dart';
 import '../models/customer.dart';
 import '../models/entry.dart';
 import '../models/recurring.dart';
@@ -256,8 +257,8 @@ class _RecurringScreenState extends State<RecurringScreen> {
                               ? Icons.arrow_upward
                               : Icons.arrow_downward,
                           color: t.isDebt
-                              ? Colors.red.shade600
-                              : Colors.green.shade600,
+                              ? daftarDebtColor(context)
+                              : daftarPaidColor(context),
                           size: 19,
                         ),
                       ),
