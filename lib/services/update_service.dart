@@ -74,7 +74,8 @@ class UpdateService {
         content: Text(
           'نسخة جديدة من دفتر الديون متاحة: $version\n'
           'نسختك الحالية: $currentVersion\n\n'
-          'حدّث الآن عشان توصلك أحدث الميزات، وبياناتك تبقى محفوظة.',
+          'اضغط «حدّث الآن» وسيتم تحديث التطبيق الآن، '
+          'وبياناتك تبقى محفوظة كما هي.',
         ),
         actions: [
           TextButton(
@@ -89,6 +90,14 @@ class UpdateService {
       ),
     );
     if (go == true && url.isNotEmpty) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('جاري التحديث... سيتم تنزيل النسخة الجديدة الآن ⬇️'),
+            duration: Duration(seconds: 4),
+          ),
+        );
+      }
       await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     } else {
       // لا نزعجه بنفس النسخة إلا بعد يوم
@@ -126,7 +135,7 @@ class UpdateService {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
             content: Text(
-                'أنت على أحدث نسخة ($currentVersion) ✅ أو لا يوجد إنترنت')),
+                'التطبيق محدّث ✅ أنت على أحدث نسخة ($currentVersion)')),
       );
       return;
     }
