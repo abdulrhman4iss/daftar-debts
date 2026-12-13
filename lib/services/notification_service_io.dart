@@ -13,7 +13,7 @@ import 'cloud_notification_service.dart';
 ///    محليًا دائمًا + POST اختياري لنقطة نهاية webhook إن ضُبطت،
 ///    مع صندوق صادر تعيد مهمة WorkManager إرساله.
 /// 3. الجدولة اليومية عبر WorkManager (تنبيه 22:00 قبل نسخة
-///    22:30) + تعويض عند فتح التطبيق.
+///    22:30 بالمنبّه الدقيق). لا نسخ عند فتح التطبيق.
 ///
 /// نفس الواجهة السابقة تمامًا حتى لا يتغير أي مستدعٍ:
 /// تنبيه قبل النسخ، إشعار بدء، نجاح باسم الملف ومساره، فشل.
@@ -89,7 +89,7 @@ class NotificationService {
 
   /// تنبيه يومي قبل النسخ بنصف ساعة (22:00).
   /// يُجدول أصليًا عبر AlarmManager في MainActivity، وتُعيده أيضًا
-  /// مهمة WorkManager اليومية (daftarBackupReminder) وتعويض الفتح،
+  /// مهمة WorkManager اليومية (daftarBackupReminder)،
   /// فلا يعتمد على مكتبة جدولة خارجية.
   static Future<void> scheduleDailyBackupReminder() async {
     if (!await isEnabled()) return;
