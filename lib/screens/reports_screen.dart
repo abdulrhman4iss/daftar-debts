@@ -63,7 +63,7 @@ class ReportsScreen extends StatelessWidget {
         ]),
       );
 
-  Widget _row(String title, String subtitle, double value,
+  Widget _row(BuildContext context, String title, String subtitle, double value,
           {bool debt = true, IconData? icon}) =>
       Card(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -107,17 +107,17 @@ class ReportsScreen extends StatelessWidget {
       children: [
         _hero('الديون المستحقة', outstanding),
         const SizedBox(height: 14),
-        _row('إجمالي الديون المسجلة', 'كل الديون منذ البداية', debts),
-        _row('إجمالي المدفوعات', 'كل الدفعات منذ البداية', pays, debt: false),
-        _row('ديون اليوم', dateFormat.format(now),
+        _row(context, 'إجمالي الديون المسجلة', 'كل الديون منذ البداية', debts),
+        _row(context, 'إجمالي المدفوعات', 'كل الدفعات منذ البداية', pays, debt: false),
+        _row(context, 'ديون اليوم', dateFormat.format(now),
             sumOnDay(customers, now, debt: true)),
-        _row('مدفوعات اليوم', dateFormat.format(now),
+        _row(context, 'مدفوعات اليوم', dateFormat.format(now),
             sumOnDay(customers, now, debt: false),
             debt: false),
-        _row('عملاء عليهم ديون', 'من أصل ${customers.length} عميل',
+        _row(context, 'عملاء عليهم ديون', 'من أصل ${customers.length} عميل',
             withDebt.toDouble(),
             icon: Icons.people_outline),
-        _row('عملاء سددوا بالكامل', '', settled.toDouble(),
+        _row(context, 'عملاء سددوا بالكامل', '', settled.toDouble(),
             debt: false, icon: Icons.check_circle_outline),
       ],
     );
@@ -132,7 +132,7 @@ class ReportsScreen extends StatelessWidget {
       itemBuilder: (_, i) {
         final m = all[i];
         final e = m.entry;
-        return _row(
+        return _row(context,
           '${m.customer.name} — ${e.isDebt ? 'دين' : 'دفعة'}',
           '${dateFormat.format(e.date)} • ${e.category}'
           '${e.note.isEmpty ? '' : ' • ${e.note}'}',
@@ -167,9 +167,9 @@ class ReportsScreen extends StatelessWidget {
                 style:
                     const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
           ),
-          _row('ديون الشهر', '', map[k]!.debts),
-          _row('مدفوعات الشهر', '', map[k]!.pays, debt: false),
-          _row('الباقي من الشهر', '', map[k]!.debts - map[k]!.pays,
+          _row(context, 'ديون الشهر', '', map[k]!.debts),
+          _row(context, 'مدفوعات الشهر', '', map[k]!.pays, debt: false),
+          _row(context, 'الباقي من الشهر', '', map[k]!.debts - map[k]!.pays,
               icon: Icons.account_balance_wallet_outlined),
         ],
       ],
@@ -193,7 +193,7 @@ class ReportsScreen extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
         for (final en in entries)
-          _row(
+          _row(context, 
             en.key,
             '${en.value.count} حركة • مدفوعات ${fmt(en.value.pays)} • '
             'الباقي ${fmt(en.value.debts - en.value.pays)}',
@@ -218,7 +218,7 @@ class ReportsScreen extends StatelessWidget {
         final pays = c.entries
             .where((e) => !e.isDebt)
             .fold(0.0, (s, e) => s + e.amount);
-        return _row(
+        return _row(context,
           c.name,
           'ديون ${fmt(debts)} • مدفوعات ${fmt(pays)} • ${c.entries.length} حركة',
           c.balance,
