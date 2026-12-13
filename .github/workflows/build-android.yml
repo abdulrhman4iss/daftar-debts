@@ -138,9 +138,22 @@ jobs:
               private var pendingPickResult: MethodChannel.Result? = null
               private var pendingPhone: String? = null
               private var pendingMessage: String? = null
+              private var navigationChannel: MethodChannel? = null
+              private var pendingRoute: String? = null
 
               override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
                   super.configureFlutterEngine(flutterEngine)
+                  pendingRoute = intent?.getStringExtra("route")
+                  navigationChannel = MethodChannel(
+                      flutterEngine.dartExecutor.binaryMessenger, "daftar/navigation")
+                  navigationChannel?.setMethodCallHandler { call, result ->
+                      if (call.method == "getInitialRoute") {
+                          result.success(pendingRoute)
+                          pendingRoute = null
+                      } else {
+                          result.notImplemented()
+                      }
+                  }
                   MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "daftar/sms")
                       .setMethodCallHandler { call, result ->
                           if (call.method == "sendSms") {
@@ -168,7 +181,8 @@ jobs:
                                   val id = call.argument<Int>("id") ?: 0
                                   val title = call.argument<String>("title") ?: ""
                                   val body = call.argument<String>("body") ?: ""
-                                  showBackupNotification(this, id, title, body)
+                                  val route = call.argument<String>("route")
+                                  showBackupNotification(this, id, title, body, route)
                                   result.success(true)
                               }
                               "requestPermission" -> {
@@ -200,14 +214,7 @@ jobs:
                                   val epochMillis = call.argument<Long>("epochMillis")
                                       ?: nextDailyBackupMillis()
                                   result.success(
-                                      scheduleExactBackupNative(this, epochMillis, false))
-                              }
-                              "scheduleTestBackup" -> {
-                                  val minutes = call.argument<Int>("minutesFromNow") ?: 2
-                                  val whenMillis = System.currentTimeMillis() +
-                                      minutes.coerceAtLeast(1) * 60_000L
-                                  result.success(
-                                      scheduleExactBackupNative(this, whenMillis, true))
+                                      scheduleExactBackupNative(this, epochMillis))
                               }
                               "canScheduleExactAlarms" -> {
                                   result.success(canScheduleExactAlarmsNative(this))
@@ -286,6 +293,18 @@ jobs:
                       }
               }
 
+              override fun onNewIntent(intent: Intent) {
+                  super.onNewIntent(intent)
+                  setIntent(intent)
+                  val route = intent.getStringExtra("route") ?: return
+                  val channel = navigationChannel
+                  if (channel != null) {
+                      channel.invokeMethod("openRoute", route)
+                  } else {
+                      pendingRoute = route
+                  }
+              }
+
               override fun onRequestPermissionsResult(
                   requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
                   super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -352,21 +371,37 @@ jobs:
           private const val BACKUP_CHANNEL_ID = "daftar_backup"
           private const val REMINDER_REQUEST_CODE = 9001
 
-          fun showBackupNotification(context: Context, id: Int, title: String, body: String) {
+          fun showBackupNotification(
+              context: Context, id: Int, title: String, body: String,
+              route: String? = null
+          ) {
               val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
               if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                   val channel = NotificationChannel(BACKUP_CHANNEL_ID, "النسخ الاحتياطي", NotificationManager.IMPORTANCE_HIGH)
                   channel.description = "إشعارات النسخ الاحتياطي اليومي واليدوي"
                   manager.createNotificationChannel(channel)
               }
-              val notification = NotificationCompat.Builder(context, BACKUP_CHANNEL_ID)
+              val builder = NotificationCompat.Builder(context, BACKUP_CHANNEL_ID)
                   .setSmallIcon(android.R.drawable.ic_dialog_info)
                   .setContentTitle(title)
                   .setContentText(body)
                   .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                   .setPriority(NotificationCompat.PRIORITY_HIGH)
                   .setAutoCancel(true)
-                  .build()
+              if (route != null) {
+                  val openIntent = Intent(context, MainActivity::class.java).apply {
+                      putExtra("route", route)
+                      flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                          Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                          Intent.FLAG_ACTIVITY_SINGLE_TOP
+                  }
+                  builder.setContentIntent(
+                      PendingIntent.getActivity(
+                          context, 10000 + id, openIntent,
+                          PendingIntent.FLAG_UPDATE_CURRENT or
+                              PendingIntent.FLAG_IMMUTABLE))
+              }
+              val notification = builder.build()
               try { manager.notify(id, notification) } catch (_: Exception) {}
           }
 
@@ -396,7 +431,6 @@ jobs:
 
 
           private const val BACKUP_ALARM_REQUEST_CODE = 9101
-          private const val BACKUP_TEST_REQUEST_CODE = 9102
           private const val BACKUP_SHOW_REQUEST_CODE = 9103
           private const val FLUTTER_PREFS = "FlutterSharedPreferences"
 
@@ -425,21 +459,19 @@ jobs:
           }
 
           fun scheduleNextDailyBackupNative(context: Context): Boolean {
-              return scheduleExactBackupNative(context, nextDailyBackupMillis(), false)
+              return scheduleExactBackupNative(context, nextDailyBackupMillis())
           }
 
           fun scheduleExactBackupNative(
               context: Context,
-              epochMillis: Long,
-              test: Boolean
+              epochMillis: Long
           ): Boolean {
               val intent = Intent(context, BackupAlarmReceiver::class.java).apply {
                   action = "com.issa.daftar_debts.BACKUP_ALARM"
-                  putExtra("test", test)
               }
               val pending = PendingIntent.getBroadcast(
                   context,
-                  if (test) BACKUP_TEST_REQUEST_CODE else BACKUP_ALARM_REQUEST_CODE,
+                  BACKUP_ALARM_REQUEST_CODE,
                   intent,
                   PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
               )
@@ -479,6 +511,15 @@ jobs:
               } catch (_: Exception) {
                   false
               }
+          }
+
+          private fun arabicDate(date: Date): String {
+              val months = arrayOf(
+                  "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+                  "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
+              val cal = Calendar.getInstance().apply { time = date }
+              return "${cal.get(Calendar.DAY_OF_MONTH)} " +
+                  "${months[cal.get(Calendar.MONTH)]} ${cal.get(Calendar.YEAR)}"
           }
 
           private fun arabicWeekday(date: Date): String {
@@ -579,7 +620,6 @@ jobs:
 
           class BackupAlarmReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
-                  val test = intent.getBooleanExtra("test", false)
                   // سلسلة الغد أولًا حتى لا تنقطع الجدولة لو حدث أي خطأ.
                   scheduleNextDailyBackupNative(context)
                   val pending = goAsync()
@@ -595,18 +635,20 @@ jobs:
                           val file = writeNativeBackup(context)
                           if (file != null) {
                               showBackupNotification(
-                                  context, 1003, "✅ تمت النسخة الاحتياطية",
-                                  "حُفظ الملف المرتب: ${file.name}\\nداخل الجهاز: ${file.absolutePath}")
+                                  context, 1003,
+                                  "تم إنشاء النسخة الاحتياطية بنجاح",
+                                  "تم إنشاء نسخة احتياطية بتاريخ: ${arabicDate(Date())}",
+                                  "backup")
                           } else {
                               showBackupNotification(
-                                  context, 1003, "⚠️ تعذر النسخ الاحتياطي",
-                                  "افتح التطبيق وجرّب «اعمل نسخة احتياطية الآن».")
+                                  context, 1003, "تعذر إنشاء النسخة الاحتياطية",
+                                  "يرجى المحاولة مرة أخرى", "backup")
                           }
                       } catch (_: Exception) {
                           try {
                               showBackupNotification(
-                                  context, 1003, "⚠️ تعذر النسخ الاحتياطي",
-                                  "افتح التطبيق وجرّب «اعمل نسخة احتياطية الآن».")
+                                  context, 1003, "تعذر إنشاء النسخة الاحتياطية",
+                                  "يرجى المحاولة مرة أخرى", "backup")
                           } catch (_: Exception) {}
                       } finally {
                           try {
@@ -690,7 +732,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.3.3
-          name: دفتر الديون — v0.3.3
-          body: "نسخ احتياطي صارم بمنبّه دقيق 10:30 ليلًا يكتب الملف مباشرة في DB/ديون حتى والتطبيق مغلق، زر اختبار بعد دقيقتين، تصميم أجمل، وإعدادات أخف"
+          tag_name: v0.4.0
+          name: دفتر الديون — v0.4.0
+          body: "تعميم التطبيق لجميع الأنشطة التجارية، تصميم هادئ موحّد للوضعين الفاتح والداكن، أداء أخف، إشعار نسخ احتياطي بالتاريخ فقط يفتح صفحة النسخ والاسترجاع عند الضغط عليه، وحذف نسخة الاختبار"
           files: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
