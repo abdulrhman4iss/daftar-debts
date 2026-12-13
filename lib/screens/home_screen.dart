@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +5,7 @@ import '../app/format.dart';
 import '../app/theme.dart';
 import '../models/customer.dart';
 import '../services/backup_service.dart';
+import '../services/notification_service.dart';
 import '../services/sms_service.dart';
 import '../services/store.dart';
 import '../services/update_service.dart';
@@ -34,12 +33,14 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   List<Customer> customers = [];
   bool loading = true;
+  bool _backupPageOpen = false;
+  bool _pendingBackupOpen = false;
   int index = 0;
   final _pageController = PageController();
 
   static const _items = [
     GlassNavItem(Icons.home_outlined, Icons.home_rounded, 'الرئيسية'),
-    GlassNavItem(Icons.people_outline, Icons.people_rounded, 'الزبائن'),
+    GlassNavItem(Icons.people_outline, Icons.people_rounded, 'العملاء'),
     GlassNavItem(
         Icons.bar_chart_outlined, Icons.bar_chart_rounded, 'الإحصائيات'),
     GlassNavItem(
@@ -49,6 +50,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    // الضغط على إشعار النسخ الاحتياطي يفتح صفحة النسخ والاسترجاع.
+    NotificationService.onBackupNotificationTap = _openBackupPage;
     Store.load().then((v) {
       if (mounted) {
         setState(() {
@@ -56,7 +59,14 @@ class _HomeScreenState extends State<HomeScreen> {
           loading = false;
         });
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) UpdateService.checkOnStartup(context);
+          if (!mounted) return;
+          if (_pendingBackupOpen ||
+              NotificationService.consumePendingBackupRoute()) {
+            _pendingBackupOpen = false;
+            _openBackupPage();
+          } else {
+            UpdateService.checkOnStartup(context);
+          }
         });
       }
     });
@@ -64,6 +74,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    if (NotificationService.onBackupNotificationTap == _openBackupPage) {
+      NotificationService.onBackupNotificationTap = null;
+    }
     _pageController.dispose();
     super.dispose();
   }
@@ -108,7 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _quickAddAmount() async {
     if (customers.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('أضف زبونًا أولًا ثم أضف مبلغًا له')),
+        const SnackBar(content: Text('أضف عميلًا أولًا ثم أضف مبلغًا له')),
       );
       await _addCustomer();
       return;
@@ -121,7 +134,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
-            child: Text('إضافة مبلغ — اختر الزبون',
+            child: Text('إضافة مبلغ — اختر العميل',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           ),
           Flexible(
@@ -133,7 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: daftarDeepOrange),
                 title: Text(sorted[i].name,
                     style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('الباقي عليه: ${fmt(sorted[i].balance)}'),
+                subtitle: Text('المبلغ المتبقي: ${fmt(sorted[i].balance)}'),
                 onTap: () => Navigator.pop(ctx, sorted[i]),
               ),
             ),
@@ -158,6 +171,28 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       }
     }
+  }
+
+  void _openBackupPage() {
+    if (!mounted || _backupPageOpen) return;
+    if (loading) {
+      // الواجهة لم تجهز بعد؛ يُفتح بعد تحميل البيانات.
+      _pendingBackupOpen = true;
+      return;
+    }
+    _backupPageOpen = true;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BackupListScreen(
+          customers: customers,
+          onImport: (restored) async {
+            setState(() => customers = restored);
+            await _save();
+          },
+        ),
+      ),
+    ).then((_) => _backupPageOpen = false);
   }
 
   void _openReport(ReportKind kind) {
@@ -275,7 +310,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     Widget tile(IconData icon, String label, VoidCallback onTap) {
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         child: Material(
           color: (dark ? Colors.white : Colors.white)
               .withValues(alpha: dark ? 0.07 : 0.55),
@@ -287,13 +322,13 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap();
             },
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               child: Row(children: [
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFFFF9800), daftarDeepOrange],
+                      colors: [daftarOrange, daftarDeepOrange],
                       begin: Alignment.topRight,
                       end: Alignment.bottomLeft,
                     ),
@@ -338,26 +373,24 @@ class _HomeScreenState extends State<HomeScreen> {
       child: ClipRRect(
         borderRadius:
             const BorderRadius.horizontal(left: Radius.circular(32)),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-          child: Container(
+        child: Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: dark
                     ? [
-                        const Color(0xFF3A2113).withValues(alpha: 0.94),
-                        const Color(0xFF17110D).withValues(alpha: 0.96),
+                        const Color(0xFF122127),
+                        const Color(0xFF0D171C),
                       ]
                     : [
-                        const Color(0xFFFFD9A8).withValues(alpha: 0.92),
-                        const Color(0xFFFFFBF5).withValues(alpha: 0.94),
+                        const Color(0xFFEAF3F2),
+                        const Color(0xFFF7FAF9),
                       ],
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
               ),
               border: Border(
                 left: BorderSide(
-                  color: Colors.white.withValues(alpha: dark ? 0.14 : 0.65),
+                  color: dark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFD5E3E1),
                 ),
               ),
             ),
@@ -366,11 +399,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
                   child: Row(children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Image.asset('assets/logo.png',
-                          width: 58, height: 58, fit: BoxFit.cover),
-                    ),
+                    const DaftarLogo(size: 58),
                     const SizedBox(width: 12),
                     const Expanded(
                       child: Column(
@@ -379,9 +408,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           Text('دفتر الديون',
                               style: TextStyle(
                                   fontSize: 21, fontWeight: FontWeight.w900)),
-                          Text('ديون المحل في جيبك',
+                          Text('إدارة حسابات العملاء بسهولة',
                               style:
-                                  TextStyle(color: Colors.grey, fontSize: 13)),
+                                  TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
                         ],
                       ),
                     ),
@@ -396,7 +425,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       section('الرئيسية'),
                       tile(Icons.home_rounded, 'الرئيسية', () => _goTo(0)),
-                      tile(Icons.people_rounded, 'الزبائن', () => _goTo(1)),
+                      tile(Icons.people_rounded, 'العملاء', () => _goTo(1)),
                       tile(Icons.add_circle_rounded, 'إضافة مبلغ',
                           _quickAddAmount),
                       section('التقارير'),
@@ -504,17 +533,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(18, 4, 18, 16),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 4, 18, 16),
                   child: Text(
                       '© issa • نسخة ${UpdateService.currentVersion}',
-                      style: TextStyle(color: Colors.grey, fontSize: 12)),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
                 ),
               ]),
             ),
           ),
         ),
-      ),
     );
   }
 }

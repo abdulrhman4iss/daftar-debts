@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
-/// يقرأ كل جداول ملف SQLite أرسله صاحب المحل من تطبيقه القديم،
+/// يقرأ كل جداول ملف SQLite أرسله صاحب النشاط التجاري من تطبيقه القديم،
 /// دون تعديل الملف الأصلي: يُكتب نسخة مؤقتة وتُفتح للقراءة فقط.
 Future<Map<String, List<Map<String, Object?>>>> readSqliteTables(
     List<int> bytes) async {

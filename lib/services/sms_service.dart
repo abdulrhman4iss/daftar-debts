@@ -16,7 +16,7 @@ enum SmsResult {
   unsupported
 }
 
-/// إرسال SMS لرقم الزبون عند الحفظ، بعد موافقة صاحب المحل من نافذة
+/// إرسال SMS لرقم العميل عند الحفظ، بعد موافقة صاحب النشاط التجاري من نافذة
 /// تأكيد (popup) تظهر قبل الإرسال — يقدر يرفض خصوصًا عند التجربة.
 /// الإرسال الفعلي يتم عبر MethodChannel في أندرويد (SmsManager)،
 /// والحفظ يتم طبيعيًا دائمًا سواء أُرسلت الرسالة أم لا.
@@ -71,7 +71,7 @@ class SmsService {
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.sms_outlined, size: 32),
-        title: const Text('إرسال رسالة SMS للزبون؟'),
+        title: const Text('إرسال رسالة SMS للعميل؟'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -124,8 +124,8 @@ class SmsService {
     return ok == true;
   }
 
-  /// يرسل فقط بعد موافقة صاحب المحل من النافذة، مع احترام مفتاح
-  /// الإعدادات: إن كان مطفأً أو لا رقم للزبون فلا نافذة ولا إرسال.
+  /// يرسل فقط بعد موافقة صاحب النشاط التجاري من النافذة، مع احترام مفتاح
+  /// الإعدادات: إن كان مطفأً أو لا رقم للعميل فلا نافذة ولا إرسال.
   static Future<SmsResult> _sendWithConfirm(
     BuildContext context,
     Customer customer,
@@ -147,11 +147,11 @@ class SmsService {
       BuildContext context, Customer c, Entry e) {
     final kind = e.isDebt ? 'دين' : 'دفعة';
     final d = e.date;
-    final msg = '🧾 كشف حساب — ${c.name}\n📅 ${d.year}/${d.month}/${d.day}\n• ${kind}: ${fmt(e.amount)} (مقاضي)\n💰 الباقي: ${fmt(c.balance)}';
+    final msg = '🧾 كشف حساب — ${c.name}\n📅 ${d.year}/${d.month}/${d.day}\n• ${kind}: ${fmt(e.amount)} (معاملة)\n💰 الباقي: ${fmt(c.balance)}';
     return _sendWithConfirm(context, c, msg);
   }
 
-  /// ترحيب قصير عند إضافة زبون جديد برقمه.
+  /// ترحيب قصير عند إضافة عميل جديد برقمه.
   static Future<SmsResult> notifyNewCustomer(
       BuildContext context, Customer c) {
     const msg = 'أهلًا بك في دفتر الديون';

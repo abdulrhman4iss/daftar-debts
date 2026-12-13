@@ -73,13 +73,13 @@ class _CustomersScreenState extends State<CustomersScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         child: Row(children: [
           const Expanded(
-            child: Text('الزبائن',
+            child: Text('العملاء',
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
           ),
           FilledButton.icon(
             onPressed: _add,
             icon: const Icon(Icons.person_add_alt_1, size: 19),
-            label: const Text('زبون جديد'),
+            label: const Text('عميل جديد'),
           ),
         ]),
       ),
@@ -100,7 +100,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
           children: [
             for (final f in CustomerFilter.values)
               Padding(
-                padding: const EdgeInsetsDirectional.only(end: 8),
+                padding: const EdgeInsetsDirectional.only(end: 10),
                 child: ChoiceChip(
                   label: Text(f.label),
                   selected: filter == f,
@@ -126,7 +126,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                               .withValues(alpha: 0.5)),
                       const SizedBox(height: 14),
                       const Text(
-                        'لا يوجد زبائن مطابقين\nجرّب فلترًا آخر أو أضف زبونًا جديدًا',
+                        'لا يوجد عملاء مطابقين\nجرّب فلترًا آخر أو أضف عميلًا جديدًا',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 16),
                       ),
@@ -134,7 +134,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                       FilledButton.icon(
                         onPressed: _add,
                         icon: const Icon(Icons.person_add_alt_1),
-                        label: const Text('أضف أول زبون'),
+                        label: const Text('أضف أول عميل'),
                       ),
                     ],
                   ),
@@ -161,7 +161,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                         context,
                         title: 'حذف ${c.name}؟',
                         message:
-                            'سيُحذف الزبون وكل حركاته نهائيًا. متأكد؟',
+                            'سيُحذف العميل وكل معاملاته نهائيًا. متأكد؟',
                       );
                       if (ok) {
                         setState(() => widget.customers.remove(c));

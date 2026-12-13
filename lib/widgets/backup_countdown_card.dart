@@ -44,15 +44,15 @@ class _BackupCountdownCardState extends State<BackupCountdownCard> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF6D3B16), Color(0xFF263238), Color(0xFF102027)],
+          colors: [Color(0xFF0B6E75), Color(0xFF16323A)],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.22),
-            blurRadius: 18,
+            color: Colors.black.withValues(alpha: 0.12),
+            blurRadius: 8,
             offset: const Offset(0, 8),
           ),
         ],
@@ -62,11 +62,11 @@ class _BackupCountdownCardState extends State<BackupCountdownCard> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: daftarOrange.withValues(alpha: 0.22),
+              color: daftarOrange.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(16),
             ),
             child: const Icon(Icons.cloud_upload_outlined,
-                color: Color(0xFFFFB74D), size: 28),
+                color: daftarAmber, size: 28),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -94,7 +94,7 @@ class _BackupCountdownCardState extends State<BackupCountdownCard> {
             '${two(h)}:${two(m)}:${two(s)}',
             textDirection: TextDirection.ltr,
             style: const TextStyle(
-              color: Color(0xFFFFB74D),
+              color: daftarAmber,
               fontSize: 17,
               fontWeight: FontWeight.w800,
               fontFeatures: [FontFeature.tabularFigures()],

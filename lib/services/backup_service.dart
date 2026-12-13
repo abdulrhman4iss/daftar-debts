@@ -16,7 +16,7 @@ class BackupResult {
   bool get ok => localPath != null;
 }
 
-/// محتوى نسخة احتياطية كامل: الزبائن وديونهم، قوالب التكرار،
+/// محتوى نسخة احتياطية كامل: العملاء وديونهم، قوالب التكرار،
 /// والإعدادات المحفوظة، حتى يرجع التطبيق كما كان بالضبط.
 class BackupSnapshot {
   const BackupSnapshot({
@@ -47,20 +47,20 @@ class RestoreResult {
 
 /// النسخ الاحتياطي المؤرخ — محلي فقط:
 /// في DB/ديون/<تاريخ اليوم>/ديون_<اليوم>_<التاريخ>_<الوقت>.json
-/// داخل الجهاز. صاحب المحل يرفع الملف بنفسه من مدير الملفات
+/// داخل الجهاز. صاحب النشاط التجاري يرفع الملف بنفسه من مدير الملفات
 /// إلى Drive أو أي مكان، ويسترجعه لاحقًا من داخل التطبيق.
 class BackupService {
   static const _lastBackupKey = 'last_backup_at';
 
   /// ملف مرتب منظم (JSON منسق بمسافات) لا نص مبعثر:
-  /// بيانات وصفية واضحة ثم الزبائن وديونهم مرتبة.
+  /// بيانات وصفية واضحة ثم العملاء وديونهم مرتبة.
   static const _settingKeys = [
     'theme_mode',
     'sms_auto_enabled',
     'backup_notifications_enabled',
   ];
 
-  /// نسخة كاملة بالحالة الحالية: زبائن + تكرار + إعدادات محفوظة.
+  /// نسخة كاملة بالحالة الحالية: عملاء + تكرار + إعدادات محفوظة.
   static Future<String> encodeFull(List<Customer> customers) async {
     final prefs = await SharedPreferences.getInstance();
     final settings = <String, Object?>{};
@@ -168,7 +168,7 @@ class BackupService {
     return restoreFromRaw(raw, file.name, current);
   }
 
-  /// استرجاع ملف نسخة اختاره صاحب المحل من منتقي الملفات
+  /// استرجاع ملف نسخة اختاره صاحب النشاط التجاري من منتقي الملفات
   /// (من DB/ديون أو أي مكان آخر): يُقرأ كنص ثم يمر بنفس طريق
   /// الاسترجاع — تأكيد في الواجهة، نسخة أمان، ثم استبدال كامل.
   static Future<RestoreResult> restorePickedBackup(
@@ -226,7 +226,7 @@ class BackupService {
   static List<Customer>? decode(String raw) =>
       decodeSnapshot(raw)?.customers;
 
-  /// فك نسخة كاملة، ويقبل النسخ القديمة (زبائن فقط) كما هي.
+  /// فك نسخة كاملة، ويقبل النسخ القديمة (عملاء فقط) كما هي.
   static BackupSnapshot? decodeSnapshot(String raw) {
     try {
       final data = jsonDecode(raw) as Map<String, dynamic>;

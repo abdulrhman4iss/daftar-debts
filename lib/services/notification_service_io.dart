@@ -20,6 +20,37 @@ import 'cloud_notification_service.dart';
 class NotificationService {
   static const _enabledKey = 'backup_notifications_enabled';
   static const _channel = MethodChannel('daftar/notifications');
+  static const _navigationChannel = MethodChannel('daftar/navigation');
+
+  /// يُستدعى عند الضغط على إشعار نسخ احتياطي والتطبيق مفتوح/بالخلفية.
+  static void Function()? onBackupNotificationTap;
+
+  static bool _pendingBackupRoute = false;
+
+  /// هل وصل طلب فتح صفحة النسخ والاسترجاع قبل جاهزية الواجهة؟
+  static bool consumePendingBackupRoute() {
+    final pending = _pendingBackupRoute;
+    _pendingBackupRoute = false;
+    return pending;
+  }
+
+  static void _handleRoute(Object? route) {
+    if (route != 'backup') return;
+    final handler = onBackupNotificationTap;
+    if (handler != null) {
+      handler();
+    } else {
+      _pendingBackupRoute = true;
+    }
+  }
+
+  static const _arabicMonths = [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  ];
+
+  static String _arabicDate(DateTime date) =>
+      '${date.day} ${_arabicMonths[date.month - 1]} ${date.year}';
   static const _reminderId = 1001;
   static const _startingId = 1002;
   static const _resultId = 1003;
@@ -56,6 +87,14 @@ class NotificationService {
       return;
     }
     try {
+      _navigationChannel.setMethodCallHandler((call) async {
+        if (call.method == 'openRoute') _handleRoute(call.arguments);
+        return null;
+      });
+      try {
+        _handleRoute(
+            await _navigationChannel.invokeMethod<String>('getInitialRoute'));
+      } catch (_) {}
       if (requestPermission) await _requestPermission();
       _initialized = true;
       // إعادة إرسال أي أحداث سحابية عالقة من قبل.
@@ -72,7 +111,7 @@ class NotificationService {
   }
 
   static Future<void> _show(int id, String title, String body,
-      {bool force = false, String kind = 'backup'}) async {
+      {bool force = false, String kind = 'backup', String? route}) async {
     if (!force && !await isEnabled()) return;
     await init();
     // طبقة سحابية + سجل محلي: لا تفشل أبدًا ولا تعطل النسخ.
@@ -83,7 +122,7 @@ class NotificationService {
     // إشعار نظام أندرويد عبر القناة الأصلية (بلا مكتبة).
     try {
       await _channel.invokeMethod('showNotification',
-          {'id': id, 'title': title, 'body': body});
+          {'id': id, 'title': title, 'body': body, 'route': route});
     } catch (_) {}
   }
 
@@ -123,25 +162,24 @@ class NotificationService {
         kind: 'backup_starting',
       );
 
+  /// إشعار نجاح النسخ: تاريخ فقط، بلا وقت ولا تفاصيل تقنية.
+  /// يُرسل فقط بعد إنشاء الملف فعليًا (يتحقق منه المستدعي).
   static Future<void> backupSucceeded(String fileName,
-      {String? localPath}) {
-    final where = [
-      if (localPath != null) 'داخل الجهاز: $localPath',
-    ].join('\n');
-    return _show(
-      _resultId,
-      '✅ تمت النسخة الاحتياطية',
-      'حُفظ الملف المرتب: $fileName\n$where',
-      kind: 'backup_succeeded',
-    );
-  }
+          {String? localPath}) =>
+      _show(
+        _resultId,
+        'تم إنشاء النسخة الاحتياطية بنجاح',
+        'تم إنشاء نسخة احتياطية بتاريخ: ${_arabicDate(DateTime.now())}',
+        kind: 'backup_succeeded',
+        route: 'backup',
+      );
 
   static Future<void> backupFailed() => _show(
         _resultId,
-        '⚠️ تعذر النسخ الاحتياطي',
-        'لم تُحفظ النسخة هذه المرة. افتح التطبيق وجرّب '
-            '«اعمل نسخة احتياطية الآن» من القائمة الجانبية.',
+        'تعذر إنشاء النسخة الاحتياطية',
+        'يرجى المحاولة مرة أخرى',
         kind: 'backup_failed',
+        route: 'backup',
       );
 
   static Future<void> restoreSucceeded(String fileName,
@@ -150,7 +188,7 @@ class NotificationService {
         _restoreId,
         '✅ تم استرجاع النسخة الاحتياطية',
         'صار محتوى التطبيق كاملًا كما في الملف: $fileName\n'
-            'الزبائن الآن: $customersCount'
+            'العملاء الآن: $customersCount'
             '${safetyPath == null ? '' : '\nنسخة أمان من حالتك قبل الاسترجاع: $safetyPath'}',
         force: true,
         kind: 'restore_succeeded',
@@ -175,7 +213,7 @@ class NotificationService {
         _importId,
         '✅ تم استيراد بيانات التطبيق القديم',
         'الملف: $fileName\n'
-            'زبائن جدد: $addedCustomers، حركات أُضيفت: $addedEntries'
+            'عملاء جدد: $addedCustomers، معاملات أُضيفت: $addedEntries'
             '${skippedDuplicates == 0 ? '' : '، مكررة تُخطيت: $skippedDuplicates'}'
             '${safetyPath == null ? '' : '\nنسخة أمان قبل الاستيراد: $safetyPath'}',
         force: true,

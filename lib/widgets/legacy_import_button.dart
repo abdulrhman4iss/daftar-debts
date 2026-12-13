@@ -5,9 +5,9 @@ import '../services/legacy_import.dart';
 import '../services/notification_service.dart';
 import '../services/system_file_picker.dart';
 
-/// زر «استيراد من التطبيق القديم»: يختار صاحب المحل ملف قاعدة
+/// زر «استيراد من التطبيق القديم»: يختار صاحب النشاط التجاري ملف قاعدة
 /// بيانات تطبيقه الأول (SQLite أو JSON أو CSV)، فتظهر معاينة بعدد
-/// الزبائن والديون، وبعد التأكيد تُدمج البيانات مع نسخة أمان قبلها.
+/// العملاء والديون، وبعد التأكيد تُدمج البيانات مع نسخة أمان قبلها.
 class LegacyImportButton extends StatefulWidget {
   const LegacyImportButton({
     super.key,
@@ -52,9 +52,9 @@ class _LegacyImportButtonState extends State<LegacyImportButton> {
         await widget.onImport?.call(result.customers!);
         _msg(
           '✅ تم الاستيراد من التطبيق القديم\n'
-          'زبائن جدد: ${result.addedCustomers}، '
+          'عملاء جدد: ${result.addedCustomers}، '
           'دُمج مع موجود: ${result.mergedCustomers}، '
-          'حركات أُضيفت: ${result.addedEntries}'
+          'معاملات أُضيفت: ${result.addedEntries}'
           '${result.skippedDuplicates == 0 ? '' : '، مكررة تُخطيت: ${result.skippedDuplicates}'}'
           '${result.safetyPath == null ? '' : '\nنسخة أمان قبل الاستيراد: ${result.safetyPath}'}',
           long: true,
@@ -82,14 +82,14 @@ class _LegacyImportButtonState extends State<LegacyImportButton> {
         content: SingleChildScrollView(
           child: Text(
             'الملف: ${p.fileName} (${p.format})\n\n'
-            '👥 الزبائن: ${p.customers.length}\n'
-            '🧾 الحركات: ${p.entriesCount} '
+            '👥 العملاء: ${p.customers.length}\n'
+            '🧾 المعاملات: ${p.entriesCount} '
             '(ديون: ${p.debtsCount})\n'
             '💰 إجمالي المتبقي: ${fmt(p.totalRemaining)}\n\n'
             '${sample.join('\n')}'
             '${p.customers.length > 5 ? '\n…وغيرهم' : ''}\n\n'
             'سيُدمج مع بياناتك الحالية بدون تكرار قدر الإمكان '
-            '(نفس الرقم أو الاسم = نفس الزبون)، '
+            '(نفس الرقم أو الاسم = نفس العميل)، '
             'وستُحفظ نسخة أمان قبل الاستيراد.'
             '${p.warnings.isEmpty ? '' : '\n\n⚠️ ${p.warnings.join('\n')}'}',
             style: const TextStyle(height: 1.6),
@@ -129,7 +129,7 @@ class _LegacyImportButtonState extends State<LegacyImportButton> {
       title: label,
       subtitle: const Text(
           'اختر ملف قاعدة بيانات تطبيقك الأول (SQLite أو JSON أو CSV) '
-          'فتنتقل زبائنك وديونك هنا وتكمل عليها'),
+          'فتنتقل عملاءك وديونك هنا وتكمل عليها'),
       onTap: _busy ? null : _pick,
       trailing: _busy
           ? const SizedBox(

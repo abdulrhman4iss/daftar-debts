@@ -52,7 +52,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
             leading: const Icon(Icons.chat_outlined, color: Colors.green),
             title: const Text('واتساب'),
             subtitle: Text(c.phone.isEmpty
-                ? 'اختر الزبون من واتساب'
+                ? 'اختر العميل من واتساب'
                 : 'إلى ${c.phone} مباشرة'),
             onTap: () {
               Navigator.pop(ctx);
@@ -119,7 +119,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.edit_outlined),
-            tooltip: 'تعديل الزبون',
+            tooltip: 'تعديل العميل',
             onPressed: () => showCustomerDialog(context,
                 existing: c,
                 onSave: (_) {
@@ -138,7 +138,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: c.balance > 0
-                    ? [const Color(0xFFFF9800), daftarDeepOrange]
+                    ? [const daftarOrange, daftarDeepOrange]
                     : [const Color(0xFF66BB6A), const Color(0xFF2E7D32)],
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
@@ -149,7 +149,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  c.balance > 0 ? 'المبلغ الباقي على ${c.name}' : 'مسدد بالكامل 🎉',
+                  c.balance > 0 ? 'المبلغ المتبقي على ${c.name}' : 'مسدد بالكامل 🎉',
                   style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.92),
                       fontWeight: FontWeight.w600),
@@ -232,14 +232,14 @@ class _CustomerScreenState extends State<CustomerScreen> {
           padding: EdgeInsets.symmetric(horizontal: 20),
           child: Align(
             alignment: AlignmentDirectional.centerStart,
-            child: Text('سجل الحركات',
+            child: Text('سجل المعاملات',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           ),
         ),
         const SizedBox(height: 6),
         Expanded(
           child: entries.isEmpty
-              ? const Center(child: Text('لا توجد حركات بعد'))
+              ? const Center(child: Text('لا توجد معاملات بعد'))
               : ListView.builder(
                   padding: const EdgeInsets.only(bottom: 24),
                   itemCount: entries.length,

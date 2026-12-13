@@ -74,7 +74,7 @@ class SettingsScreen extends StatelessWidget {
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
         const BackupCountdownCard(),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         Card(
           child: Column(children: [
             ListTile(
@@ -125,9 +125,9 @@ class SettingsScreen extends StatelessWidget {
             ),
           ]),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         const _BackupNotificationsToggleCard(),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         const _NightlyBackupCard(),
         const SizedBox(height: 22),
         Card(
@@ -148,11 +148,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             const Divider(height: 1, indent: 56),
             ListTile(
-              leading: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.asset('assets/logo.png',
-                    width: 36, height: 36, fit: BoxFit.cover),
-              ),
+              leading: const DaftarLogo(size: 36),
               title: const Text('حول التطبيق'),
               subtitle: const Text(
                   'دفتر الديون — نسخة ${UpdateService.currentVersion} • © issa'),
@@ -208,7 +204,7 @@ class _SmsToggleCardState extends State<_SmsToggleCard> {
         secondary: const Icon(Icons.sms_outlined),
         title: const Text('رسالة SMS عند الحفظ'),
         subtitle: const Text(
-'تأكيد قبل إرسال كشف قصير للزبون'),
+'تأكيد قبل إرسال كشف قصير للعميل'),
         value: _enabled ?? true,
         onChanged: (v) async {
           setState(() => _enabled = v);
@@ -299,7 +295,7 @@ class _NightlyBackupCardState extends State<_NightlyBackupCard>
 
   Widget _status(String label, bool? ok) {
     final color = ok == null
-        ? Colors.grey
+        ? Theme.of(context).colorScheme.onSurfaceVariant
         : ok
             ? Colors.green.shade600
             : Colors.red.shade600;
@@ -357,14 +353,14 @@ class _NightlyBackupCardState extends State<_NightlyBackupCard>
               'منبّه دقيق يكتب الملف وحده في DB/ديون، حتى لو التطبيق مغلق.',
               style: TextStyle(fontSize: 13),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _status('المنبهات الدقيقة', _exactAllowed),
             const SizedBox(height: 6),
             _status('استثناء توفير الطاقة', _batteryFree),
             const SizedBox(height: 12),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 10,
+              runSpacing: 10,
               children: [
                 OutlinedButton.icon(
                   onPressed: () async {
@@ -406,29 +402,6 @@ class _NightlyBackupCardState extends State<_NightlyBackupCard>
                   label: const Text('فتح إعدادات التطبيق'),
                 ),
               ],
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () async {
-                  final ok =
-                      await BackupAlarmService.scheduleTestBackup(2);
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        ok
-                            ? 'أغلق التطبيق الآن. بعد دقيقتين شيّك DB/ديون — لازم تلقى ملفًا جديدًا.'
-                            : 'تعذر جدولة الاختبار. اسمح بالمنبهات الدقيقة أولًا.',
-                      ),
-                      duration: const Duration(seconds: 6),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.timer_outlined),
-                label: const Text('اختبار: نسخة بعد دقيقتين'),
-              ),
             ),
           ],
         ),

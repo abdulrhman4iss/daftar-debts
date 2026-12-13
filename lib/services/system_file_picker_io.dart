@@ -21,7 +21,7 @@ class SystemFilePicker {
   static Future<PickedFile?> pickBackupFile() => pickLegacyDatabase();
 
   /// فتح مجلد DB/ديون في مدير ملفات النظام (قناة أصلية
-  /// `openBackupFolder` في MainActivity)، حتى يرفع صاحب المحل
+  /// `openBackupFolder` في MainActivity)، حتى يرفع صاحب النشاط التجاري
   /// الملف بنفسه إلى Drive أو أي مكان.
   static Future<bool> openBackupFolder() async {
     try {

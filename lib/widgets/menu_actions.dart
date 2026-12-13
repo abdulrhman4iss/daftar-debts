@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
+import '../app/theme.dart';
 import '../models/customer.dart';
 import '../services/backup_service.dart';
 import '../services/update_service.dart';
@@ -47,8 +48,8 @@ Future<void> showImportDialog(
   final sure = await confirmDialog(
     context,
     title: 'استبدال البيانات؟',
-    message: 'سيتم استبدال ${customers.length} زبون حالي '
-        'بـ ${restored.length} زبون من النسخة الاحتياطية.',
+    message: 'سيتم استبدال ${customers.length} عميل حالي '
+        'بـ ${restored.length} عميل من النسخة الاحتياطية.',
     confirmLabel: 'استبدال',
   );
   if (sure) {
@@ -98,17 +99,13 @@ Future<void> showAboutDaftar(BuildContext context) async {
     context: context,
     builder: (ctx) => AlertDialog(
       title: Row(children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Image.asset('assets/logo.png',
-              width: 44, height: 44, fit: BoxFit.cover),
-        ),
+        const DaftarLogo(size: 44),
         const SizedBox(width: 12),
         const Text('حول البرنامج'),
       ]),
       content: const Text(
         'دفتر الديون — نسخة ${UpdateService.currentVersion}\n\n'
-        'تطبيق ديون عربي سهل وحديث لصاحب البقالة: '
+        'نظام عربي سهل وحديث لإدارة حسابات وديون العملاء لأي نشاط تجاري: '
         'يشتغل بدون إنترنت، كشف حساب نصي وPDF، تقارير، '
         'تكرار تلقائي، ونسخ احتياطي يومي الساعة 10:30 ليلًا.\n\n'
         '© issa',

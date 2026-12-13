@@ -31,11 +31,7 @@ class DashboardScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
       children: [
         Row(children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: Image.asset('assets/logo.png',
-                width: 58, height: 58, fit: BoxFit.cover),
-          ),
+          const DaftarLogo(size: 58),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -53,7 +49,7 @@ class DashboardScreen extends StatelessWidget {
           IconButton.filledTonal(
             onPressed: onAddCustomer,
             icon: const Icon(Icons.person_add_alt_1),
-            tooltip: 'زبون جديد',
+            tooltip: 'عميل جديد',
           ),
         ]),
         const SizedBox(height: 18),
@@ -61,16 +57,15 @@ class DashboardScreen extends StatelessWidget {
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFFFFB74D), daftarOrange, daftarDeepOrange],
-              stops: [0, 0.48, 1],
+              colors: [daftarOrange, daftarDeepOrange],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),
             borderRadius: BorderRadius.circular(28),
             boxShadow: [
               BoxShadow(
-                color: daftarDeepOrange.withValues(alpha: 0.35),
-                blurRadius: 24,
+                color: daftarDeepOrange.withValues(alpha: 0.18),
+                blurRadius: 8,
                 offset: const Offset(0, 10),
               ),
             ],
@@ -82,7 +77,7 @@ class DashboardScreen extends StatelessWidget {
                 const Icon(Icons.account_balance_wallet_outlined,
                     color: Colors.white),
                 const SizedBox(width: 8),
-                Text('إجمالي الديون الباقية',
+                Text('الديون المستحقة',
                     style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.92),
                         fontSize: 15,
@@ -95,7 +90,7 @@ class DashboardScreen extends StatelessWidget {
                       fontSize: 40,
                       fontWeight: FontWeight.w900)),
               Text(
-                '${customers.where((c) => c.balance > 0).length} زبون عليهم ديون${lateCount > 0 ? ' • $lateCount متأخر' : ''}',
+                '${customers.where((c) => c.balance > 0).length} عميل عليهم ديون${lateCount > 0 ? ' • $lateCount متأخر' : ''}',
                 style: TextStyle(color: Colors.white.withValues(alpha: 0.9)),
               ),
             ],
@@ -126,11 +121,11 @@ class DashboardScreen extends StatelessWidget {
         const SizedBox(height: 22),
         Row(children: [
           const Expanded(
-            child: Text('أكثر الزبائن دينًا',
+            child: Text('أكثر العملاء دينًا',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           ),
           TextButton(
-              onPressed: onSeeAllCustomers, child: const Text('كل الزبائن')),
+              onPressed: onSeeAllCustomers, child: const Text('كل العملاء')),
         ]),
         if (top.isEmpty)
           const Card(
@@ -148,14 +143,14 @@ class DashboardScreen extends StatelessWidget {
                   customer: c, onTap: () => onOpenCustomer(c)),
             ),
         const SizedBox(height: 18),
-        const Text('آخر الحركات',
+        const Text('آخر المعاملات',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
         if (recent.isEmpty)
           const Card(
             child: Padding(
               padding: EdgeInsets.all(20),
-              child: Text('لا توجد حركات بعد — أضف زبونًا وابدأ',
+              child: Text('لا توجد معاملات بعد — أضف عميلًا وابدأ',
                   textAlign: TextAlign.center),
             ),
           )
@@ -197,9 +192,9 @@ class DashboardScreen extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 16),
-        const Center(
+        Center(
           child: Text('© issa',
-              style: TextStyle(color: Colors.grey, fontSize: 12)),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
         ),
       ],
     );

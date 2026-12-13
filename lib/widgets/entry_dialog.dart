@@ -52,7 +52,8 @@ Future<Entry?> showEntryDialog(
             ),
             const SizedBox(height: 8),
             Wrap(
-              spacing: 8,
+              spacing: 10,
+              runSpacing: 10,
               children: [
                 for (final v in [500, 1000, 2000, 5000, 10000])
                   ActionChip(
@@ -61,7 +62,7 @@ Future<Entry?> showEntryDialog(
                   ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               value: category,
               decoration: const InputDecoration(
@@ -75,11 +76,11 @@ Future<Entry?> showEntryDialog(
               onChanged: (v) =>
                   setLocal(() => category = v ?? daftarCategories.first),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             TextField(
               controller: noteCtrl,
               decoration: const InputDecoration(
-                labelText: 'ملاحظة (اختياري) — مثال: أرز وزيت',
+                labelText: 'ملاحظة (اختياري) — مثال: منتج أو خدمة',
                 prefixIcon: Icon(Icons.note_outlined),
               ),
             ),

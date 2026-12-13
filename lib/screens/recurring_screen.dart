@@ -8,7 +8,7 @@ import '../services/recurring_service.dart';
 import '../services/sms_service.dart';
 import '../widgets/customer_dialogs.dart';
 
-/// التكرار التلقائي: قوالب مبالغ تتكرر على زبون كل فترة.
+/// التكرار التلقائي: قوالب مبالغ تتكرر على عميل كل فترة.
 class RecurringScreen extends StatefulWidget {
   const RecurringScreen(
       {super.key, required this.customers, required this.onChanged});
@@ -40,7 +40,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
   Future<void> _add() async {
     if (widget.customers.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('أضف زبونًا أولًا ثم أنشئ قالب تكرار له')),
+        const SnackBar(content: Text('أضف عميلًا أولًا ثم أنشئ قالب تكرار له')),
       );
       return;
     }
@@ -61,7 +61,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
               DropdownButtonFormField<Customer>(
                 value: customer,
                 decoration: const InputDecoration(
-                  labelText: 'الزبون',
+                  labelText: 'العميل',
                   prefixIcon: Icon(Icons.person_outline),
                 ),
                 items: [
@@ -71,7 +71,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                 onChanged: (v) =>
                     setLocal(() => customer = v ?? widget.customers.first),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               SegmentedButton<bool>(
                 segments: const [
                   ButtonSegment(
@@ -86,7 +86,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                 selected: {isDebt},
                 onSelectionChanged: (s) => setLocal(() => isDebt = s.first),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               TextField(
                 controller: amountCtrl,
                 keyboardType:
@@ -96,7 +96,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                   prefixIcon: Icon(Icons.payments_outlined),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               DropdownButtonFormField<String>(
                 value: category,
                 decoration: const InputDecoration(
@@ -110,7 +110,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                 onChanged: (v) =>
                     setLocal(() => category = v ?? daftarCategories.first),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               SegmentedButton<bool>(
                 segments: const [
                   ButtonSegment(value: true, label: Text('شهريًا')),
@@ -120,7 +120,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                 onSelectionChanged: (s) => setLocal(() => monthly = s.first),
               ),
               if (!monthly) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 TextField(
                   controller: daysCtrl,
                   keyboardType: TextInputType.number,
@@ -130,7 +130,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               TextField(
                 controller: noteCtrl,
                 decoration: const InputDecoration(
@@ -176,7 +176,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
     }
     if (customer == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('الزبون لم يعد موجودًا — احذف هذا القالب')),
+        const SnackBar(content: Text('العميل لم يعد موجودًا — احذف هذا القالب')),
       );
       return;
     }
@@ -226,7 +226,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                       const SizedBox(width: 12),
                       const Expanded(
                         child: Text(
-                          'أنشئ قالبًا لمبلغ يتكرر على زبون، وطبّقه بضغطة '
+                          'أنشئ قالبًا لمبلغ يتكرر على عميل، وطبّقه بضغطة '
                           '«تطبيق الآن». التطبيق التلقائي في الخلفية مع '
                           'الإشعارات يأتي في مرحلة قادمة.',
                           style: TextStyle(height: 1.5),
@@ -235,18 +235,18 @@ class _RecurringScreenState extends State<RecurringScreen> {
                     ]),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 if (templates.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(32),
                     child: Text(
-                      'لا توجد قوالب تكرار بعد.\nمثال: دين شهري ثابت لزبون دائم.',
+                      'لا توجد قوالب تكرار بعد.\nمثال: دين شهري ثابت لعميل دائم.',
                       textAlign: TextAlign.center,
                     ),
                   ),
                 for (final t in templates)
                   Card(
-                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    margin: const EdgeInsets.symmetric(vertical: 6),
                     child: ListTile(
                       leading: CircleAvatar(
                         backgroundColor: (t.isDebt ? Colors.red : Colors.green)

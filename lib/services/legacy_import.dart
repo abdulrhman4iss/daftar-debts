@@ -48,8 +48,8 @@ class LegacyImportResult {
   final String? reason;
 }
 
-/// استيراد بيانات التطبيق الأول لصاحب المحل: يرسل ملف قاعدة بياناته
-/// (SQLite .db أو JSON أو CSV)، فيقرأه التطبيق ويحوّل الزبائن
+/// استيراد بيانات التطبيق الأول لصاحب النشاط التجاري: يرسل ملف قاعدة بياناته
+/// (SQLite .db أو JSON أو CSV)، فيقرأه التطبيق ويحوّل العملاء
 /// والديون/الدفعات إلى صيغة دفتر الديون ويكمل عليها، بدمج بدون
 /// تكرار قدر الإمكان ونسخة أمان قبل الاستيراد وإشعار نجاح/فشل.
 class LegacyImportService {
@@ -78,7 +78,7 @@ class LegacyImportService {
     customers.removeWhere((c) => c.name.trim().isEmpty);
     if (customers.isEmpty) {
       throw const FormatException(
-          'لم نجد زبائن في الملف. تأكد أنه ملف قاعدة بيانات التطبيق القديم '
+          'لم نجد عملاء في الملف. تأكد أنه ملف قاعدة بيانات التطبيق القديم '
           '(SQLite أو JSON أو CSV).');
     }
     return LegacyImportPreview(
@@ -190,7 +190,7 @@ class LegacyImportService {
   // ---------- أسماء الحقول المحتملة عربي/إنجليزي ----------
   static const _nameKeys = [
     'name', 'customer_name', 'customername', 'client_name', 'client',
-    'customer', 'full_name', 'الاسم', 'اسم الزبون', 'الزبون', 'اسم العميل',
+    'customer', 'full_name', 'الاسم', 'اسم العميل', 'العميل', 'اسم الزبون', 'الزبون',
     'العميل', 'اسم',
   ];
   static const _phoneKeys = [
@@ -215,7 +215,7 @@ class LegacyImportService {
   ];
   static const _customerIdKeys = [
     'customer_id', 'customerid', 'client_id', 'clientid', 'user_id',
-    'رقم الزبون',
+    'رقم العميل', 'رقم الزبون',
   ];
   static const _idKeys = ['id', '_id', 'customer_id', 'المعرف'];
 
@@ -293,7 +293,7 @@ class LegacyImportService {
   static String _newId() =>
       'import-${DateTime.now().millisecondsSinceEpoch}-${_seq++}';
 
-  /// صفوف مسطحة (CSV أو جدول واحد): كل صف حركة أو زبون برصيد.
+  /// صفوف مسطحة (CSV أو جدول واحد): كل صف حركة أو عميل برصيد.
   static List<Customer> _fromRows(
       List<Map<String, Object?>> rows, List<String> warnings) {
     final byKey = <String, Customer>{};
@@ -330,7 +330,7 @@ class LegacyImportService {
         node.forEach((k, v) {
           if (v is! Map && v is! List) row[k.toString()] = v;
         });
-        // حركات متداخلة داخل الزبون
+        // حركات متداخلة داخل العميل
         var nested = false;
         node.forEach((k, v) {
           if (v is List && v.isNotEmpty && v.first is Map) {
@@ -354,12 +354,12 @@ class LegacyImportService {
     return _fromRows(rows, warnings);
   }
 
-  /// جداول SQLite: جدول زبائن + جدول حركات مرتبط برقم الزبون،
+  /// جداول SQLite: جدول عملاء + جدول حركات مرتبط برقم العميل،
   /// أو جدول واحد فيه الاسم والرصيد/المبلغ.
   static List<Customer> _fromTables(
       Map<String, List<Map<String, Object?>>> tables,
       List<String> warnings) {
-    // جدول الزبائن: فيه اسم، ويفضل أن يكون اسمه دالًا
+    // جدول العملاء: فيه اسم، ويفضل أن يكون اسمه دالًا
     String? customerTable;
     var bestScore = -1;
     tables.forEach((name, rows) {
@@ -371,8 +371,8 @@ class LegacyImportService {
       final n = name.toLowerCase();
       if (n.contains('customer') ||
           n.contains('client') ||
-          n.contains('زبون') ||
-          n.contains('عميل')) {
+          n.contains('عميل') ||
+          n.contains('زبون')) {
         score += 3;
       }
       if (_phoneKeys.any(cols.contains)) score += 1;
@@ -396,7 +396,7 @@ class LegacyImportService {
         customers.add(c);
         final oldId = _pick(row, _idKeys)?.toString();
         if (oldId != null) byOldId[oldId] = c;
-        // رصيد جاهز في جدول الزبائن نفسه إن لم توجد حركات لاحقًا
+        // رصيد جاهز في جدول العملاء نفسه إن لم توجد حركات لاحقًا
         final bal = _entryFromRow(row, balanceOnly: true);
         if (bal != null && _num(_pick(row, _amountKeys)) == null) {
           c.entries.add(bal);
@@ -404,7 +404,7 @@ class LegacyImportService {
       }
     }
 
-    // جداول الحركات: فيها مبلغ وربط بزبون
+    // جداول الحركات: فيها مبلغ وربط بعميل
     var attached = 0;
     tables.forEach((name, rows) {
       if (name == customerTable || rows.isEmpty) return;
@@ -443,7 +443,7 @@ class LegacyImportService {
       }
     });
     if (attached == 0 && customers.every((c) => c.entries.isEmpty)) {
-      warnings.add('وجدنا الزبائن دون حركات أو أرصدة واضحة في الملف؛ '
+      warnings.add('وجدنا العملاء دون حركات أو أرصدة واضحة في الملف؛ '
           'سيُستوردون بأسمائهم وأرقامهم فقط.');
     }
     for (final c in customers) {

@@ -24,9 +24,9 @@ class CustomerTile extends StatelessWidget {
     final late = isLate(c);
     final scheme = Theme.of(context).colorScheme;
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         leading: Container(
           width: 48,
           height: 48,
@@ -34,14 +34,14 @@ class CustomerTile extends StatelessWidget {
           decoration: const BoxDecoration(
             shape: BoxShape.circle,
             gradient: LinearGradient(
-              colors: [daftarAmber, daftarOrange, daftarDeepOrange],
+              colors: [daftarOrange, daftarDeepOrange],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),
             boxShadow: [
               BoxShadow(
-                color: Color(0x33E65100),
-                blurRadius: 10,
+                color: Color(0x2214919B),
+                blurRadius: 4,
                 offset: Offset(0, 4),
               ),
             ],
@@ -93,7 +93,7 @@ class CustomerTile extends StatelessWidget {
                       : Colors.green.shade600,
                 ),
               ),
-              Text(c.balance > 0 ? 'باقي عليه' : 'مسدد',
+              Text(c.balance > 0 ? 'المتبقي' : 'مسدد',
                   style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
             ],
           ),
@@ -105,7 +105,7 @@ class CustomerTile extends StatelessWidget {
                 if (onEdit != null)
                   const PopupMenuItem(value: 'edit', child: Text('تعديل')),
                 if (onDelete != null)
-                  const PopupMenuItem(value: 'delete', child: Text('حذف الزبون')),
+                  const PopupMenuItem(value: 'delete', child: Text('حذف العميل')),
               ],
             ),
         ]),

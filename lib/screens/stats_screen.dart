@@ -43,7 +43,7 @@ class StatsScreen extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: StatCard(
-              title: 'عدد الزبائن',
+              title: 'عدد العملاء',
               value: fmt(customers.length.toDouble()),
               icon: Icons.people_outline,
               color: Colors.blue.shade600,
@@ -147,7 +147,7 @@ class StatsScreen extends StatelessWidget {
           child: Column(children: [
             ListTile(
               leading: const Icon(Icons.person_outline),
-              title: const Text('زبائن عليهم ديون'),
+              title: const Text('عملاء عليهم ديون'),
               trailing: Text(
                   '${customers.where((c) => c.balance > 0).length}',
                   style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -155,7 +155,7 @@ class StatsScreen extends StatelessWidget {
             const Divider(height: 1, indent: 56),
             ListTile(
               leading: const Icon(Icons.check_circle_outline),
-              title: const Text('زبائن سددوا بالكامل'),
+              title: const Text('عملاء سددوا بالكامل'),
               trailing: Text(
                   '${customers.where((c) => c.balance <= 0).length}',
                   style: const TextStyle(fontWeight: FontWeight.w800)),

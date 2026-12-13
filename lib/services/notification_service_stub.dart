@@ -1,6 +1,8 @@
 /// نسخة الويب: لا إشعارات نظام، الواجهة داخل الصفحة تكفي.
 /// (طبقة سحابية + قناة أصلية فقط على أندرويد؛ بلا مكتبة محلية.)
 class NotificationService {
+  static void Function()? onBackupNotificationTap;
+  static bool consumePendingBackupRoute() => false;
   static Future<void> init({bool requestPermission = false}) async {}
   static Future<bool> isEnabled() async => false;
   static Future<void> setEnabled(bool value) async {}

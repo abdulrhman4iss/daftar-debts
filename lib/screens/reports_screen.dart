@@ -42,7 +42,7 @@ class ReportsScreen extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: color == null
-                ? [const Color(0xFFFF9800), daftarDeepOrange]
+                ? [const daftarOrange, daftarDeepOrange]
                 : [color, color.withValues(alpha: 0.75)],
             begin: Alignment.topRight,
             end: Alignment.bottomLeft,
@@ -66,7 +66,7 @@ class ReportsScreen extends StatelessWidget {
   Widget _row(String title, String subtitle, double value,
           {bool debt = true, IconData? icon}) =>
       Card(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: ListTile(
           leading: CircleAvatar(
             backgroundColor:
@@ -105,7 +105,7 @@ class ReportsScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        _hero('إجمالي الديون الباقية', outstanding),
+        _hero('الديون المستحقة', outstanding),
         const SizedBox(height: 14),
         _row('إجمالي الديون المسجلة', 'كل الديون منذ البداية', debts),
         _row('إجمالي المدفوعات', 'كل الدفعات منذ البداية', pays, debt: false),
@@ -114,10 +114,10 @@ class ReportsScreen extends StatelessWidget {
         _row('مدفوعات اليوم', dateFormat.format(now),
             sumOnDay(customers, now, debt: false),
             debt: false),
-        _row('زبائن عليهم ديون', 'من أصل ${customers.length} زبون',
+        _row('عملاء عليهم ديون', 'من أصل ${customers.length} عميل',
             withDebt.toDouble(),
             icon: Icons.people_outline),
-        _row('زبائن سددوا بالكامل', '', settled.toDouble(),
+        _row('عملاء سددوا بالكامل', '', settled.toDouble(),
             debt: false, icon: Icons.check_circle_outline),
       ],
     );
@@ -125,7 +125,7 @@ class ReportsScreen extends StatelessWidget {
 
   Widget _details(BuildContext context) {
     final all = recentMovements(customers, limit: 100000);
-    if (all.isEmpty) return _empty('لا توجد حركات بعد.\nأضف أول دين من القائمة: إضافة مبلغ.');
+    if (all.isEmpty) return _empty('لا توجد معاملات بعد.\nأضف أول دين من القائمة: إضافة مبلغ.');
     return ListView.builder(
       padding: const EdgeInsets.symmetric(vertical: 8),
       itemCount: all.length,
@@ -155,7 +155,7 @@ class ReportsScreen extends StatelessWidget {
             : (debts: cur.debts, pays: cur.pays + e.amount);
       }
     }
-    if (map.isEmpty) return _empty('لا توجد حركات بعد لعرضها شهريًا.');
+    if (map.isEmpty) return _empty('لا توجد معاملات بعد لعرضها شهريًا.');
     final keys = map.keys.toList()..sort((a, b) => b.compareTo(a));
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -186,7 +186,7 @@ class ReportsScreen extends StatelessWidget {
             : (debts: cur.debts, pays: cur.pays + e.amount, count: cur.count + 1);
       }
     }
-    if (map.isEmpty) return _empty('لا توجد حركات بعد لعرض تصنيفاتها.');
+    if (map.isEmpty) return _empty('لا توجد معاملات بعد لعرض تصنيفاتها.');
     final entries = map.entries.toList()
       ..sort((a, b) => b.value.debts.compareTo(a.value.debts));
     return ListView(
@@ -205,7 +205,7 @@ class ReportsScreen extends StatelessWidget {
   }
 
   Widget _accounts(BuildContext context) {
-    if (customers.isEmpty) return _empty('لا يوجد زبائن بعد.');
+    if (customers.isEmpty) return _empty('لا يوجد عملاء بعد.');
     final sorted = [...customers]
       ..sort((a, b) => b.balance.compareTo(a.balance));
     return ListView.builder(

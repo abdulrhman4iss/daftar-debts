@@ -11,7 +11,7 @@ import '../app/format.dart';
 import '../models/customer.dart';
 import 'font_data.dart';
 
-/// كشف حساب الزبون: نصي منسق (واتساب/SMS/نسخ) أو PDF — صاحب المحل يختار.
+/// كشف حساب العميل: نصي منسق (واتساب/SMS/نسخ) أو PDF — صاحب النشاط التجاري يختار.
 class StatementService {
   static String textStatement(Customer c) {
     final entries = [...c.entries]..sort((a, b) => a.date.compareTo(b.date));
@@ -20,7 +20,7 @@ class StatementService {
       ..writeln('📅 ${dateFormat.format(DateTime.now())}')
       ..writeln('------------------------');
     if (entries.isEmpty) {
-      b.writeln('لا توجد حركات بعد');
+      b.writeln('لا توجد معاملات بعد');
     }
     for (final e in entries) {
       b.writeln(

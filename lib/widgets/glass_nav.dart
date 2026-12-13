@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../app/theme.dart';
 
@@ -9,7 +8,7 @@ class GlassNavItem {
   final String label;
 }
 
-/// شريط أيقونات سفلي شفاف زجاجي، الأيقونة المختارة تكبر وتتلون.
+/// شريط أيقونات سفلي هادئ بلا Blur، الأيقونة المختارة تكبر وتتلون.
 class GlassNav extends StatelessWidget {
   const GlassNav({
     super.key,
@@ -29,34 +28,30 @@ class GlassNav extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(30),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-            child: Container(
+        child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: dark
                       ? [
-                          const Color(0xFF3A281B).withValues(alpha: 0.72),
-                          Colors.black.withValues(alpha: 0.52),
+                          const Color(0xFF1D2E36),
+                          const Color(0xFF16242B),
                         ]
                       : [
-                          Colors.white.withValues(alpha: 0.78),
-                          const Color(0xFFFFE7C7).withValues(alpha: 0.68),
+                          Colors.white,
+                          const Color(0xFFEAF3F2),
                         ],
                   begin: Alignment.topRight,
                   end: Alignment.bottomLeft,
                 ),
                 borderRadius: BorderRadius.circular(30),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: dark ? 0.14 : 0.7),
+                  color: dark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFD5E3E1),
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: daftarDeepOrange.withValues(alpha: 0.18),
-                    blurRadius: 14,
+                    color: daftarDeepOrange.withValues(alpha: 0.10),
+                    blurRadius: 8,
                     offset: const Offset(0, 8),
                   ),
                 ],
@@ -67,8 +62,6 @@ class GlassNav extends StatelessWidget {
                     Expanded(child: _item(context, i)),
                 ],
               ),
-            ),
-          ),
         ),
       ),
     );
@@ -82,13 +75,13 @@ class GlassNav extends StatelessWidget {
       borderRadius: BorderRadius.circular(24),
       onTap: () => onTap(i),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 280),
+        duration: const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(vertical: 7),
+        padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(
           gradient: selected
               ? const LinearGradient(
-                  colors: [daftarAmber, daftarOrange, daftarDeepOrange],
+                  colors: [daftarOrange, daftarDeepOrange],
                   begin: Alignment.topRight,
                   end: Alignment.bottomLeft,
                 )
@@ -98,8 +91,8 @@ class GlassNav extends StatelessWidget {
           boxShadow: selected
               ? [
                   BoxShadow(
-                    color: daftarDeepOrange.withValues(alpha: 0.28),
-                    blurRadius: 12,
+                    color: daftarDeepOrange.withValues(alpha: 0.16),
+                    blurRadius: 6,
                     offset: const Offset(0, 5),
                   ),
                 ]
@@ -109,8 +102,8 @@ class GlassNav extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             AnimatedScale(
-              scale: selected ? 1.22 : 1.0,
-              duration: const Duration(milliseconds: 280),
+              scale: selected ? 1.12 : 1.0,
+              duration: const Duration(milliseconds: 180),
               curve: Curves.easeOutBack,
               child: Icon(
                 selected ? item.activeIcon : item.icon,

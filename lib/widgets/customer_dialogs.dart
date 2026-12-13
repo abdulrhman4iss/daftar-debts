@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/customer.dart';
 
-/// حوار إضافة/تعديل زبون. يرجع true إذا حُفظ.
+/// حوار إضافة/تعديل عميل. يرجع true إذا حُفظ.
 Future<bool> showCustomerDialog(
   BuildContext context, {
   Customer? existing,
@@ -13,18 +13,18 @@ Future<bool> showCustomerDialog(
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(existing == null ? 'زبون جديد' : 'تعديل الزبون'),
+      title: Text(existing == null ? 'عميل جديد' : 'تعديل العميل'),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(
           controller: nameCtrl,
           autofocus: true,
           textInputAction: TextInputAction.next,
           decoration: const InputDecoration(
-            labelText: 'اسم الزبون',
+            labelText: 'اسم العميل',
             prefixIcon: Icon(Icons.person_outline),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         TextField(
           controller: phoneCtrl,
           keyboardType: TextInputType.phone,

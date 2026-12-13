@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 ///
 /// طرق القناة:
 /// - `scheduleExactBackup(epochMillis)` لجدولة النسخة اليومية.
-/// - `scheduleTestBackup(minutesFromNow)` لاختبار سريع بعد دقيقتين.
 /// - `canScheduleExactAlarms()` لحالة إذن المنبهات الدقيقة.
 /// - `requestExactAlarmPermission()` لفتح إعداد منح الإذن.
 /// - `requestIgnoreBatteryOptimizations()` لطلب استثناء البطارية.
@@ -72,22 +71,6 @@ class BackupAlarmService {
   /// يجدول نسخة النسخة اليومية القادمة 22:30 بالمنبّه الدقيق.
   static Future<bool> scheduleNextDailyBackup() =>
       scheduleExactBackup(nextBackupTime());
-
-  /// اختبار للمستخدم: نسخة حقيقية بعد عدد الدقائق المطلوب،
-  /// حتى يغلق التطبيق ويتأكد أن الملف ظهر وحده في DB/ديون.
-  static Future<bool> scheduleTestBackup(int minutesFromNow) async {
-    try {
-      return await _channel.invokeMethod<bool>(
-            'scheduleTestBackup',
-            {'minutesFromNow': minutesFromNow},
-          ) ??
-          false;
-    } on MissingPluginException {
-      return false;
-    } on PlatformException {
-      return false;
-    }
-  }
 
   static Future<bool> canScheduleExactAlarms() =>
       _invokeBool('canScheduleExactAlarms');
