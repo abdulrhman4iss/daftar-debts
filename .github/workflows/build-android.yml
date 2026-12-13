@@ -596,7 +596,7 @@ jobs:
                           if (file != null) {
                               showBackupNotification(
                                   context, 1003, "✅ تمت النسخة الاحتياطية",
-                                  "حُفظ الملف المرتب: ${file.name}\nداخل الجهاز: ${file.absolutePath}")
+                                  "حُفظ الملف المرتب: ${file.name}\\nداخل الجهاز: ${file.absolutePath}")
                           } else {
                               showBackupNotification(
                                   context, 1003, "⚠️ تعذر النسخ الاحتياطي",
