@@ -61,7 +61,8 @@ class DashboardScreen extends StatelessWidget {
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFFFF9800), daftarDeepOrange],
+              colors: [Color(0xFFFFB74D), daftarOrange, daftarDeepOrange],
+              stops: [0, 0.48, 1],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),

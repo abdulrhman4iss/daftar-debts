@@ -1,14 +1,18 @@
 import 'package:workmanager/workmanager.dart';
 
+import 'backup_alarm_service.dart';
 import 'backup_service.dart';
 import 'cloud_notification_service.dart';
 import 'notification_service.dart';
 import 'store.dart';
 
-/// مهمة الخلفية اليومية: تُنفذ حتى لو التطبيق مغلق (أندرويد).
-/// مهمتان مجدولتان عبر WorkManager — بلا مكتبة إشعارات محلية:
-/// - `daftarDailyBackup`: نسخة 1:00 ليلًا (مع إشعاري البدء والنتيجة).
-/// - `daftarBackupReminder`: تنبيه 12:30 ليلًا قبل النسخ بنصف ساعة.
+/// طبقات النسخ اليومي 22:30 — الملف نفسه هو الأهم:
+/// 1. منبّه دقيق أصلي (`daftar/backup_alarm`) يكتب الملف مباشرة
+///    حتى لو التطبيق مغلق، ويعيد جدولة اليوم التالي بنفسه.
+/// 2. WorkManager كل 6 ساعات كشبكة أمان وتعويض إن منع النظام
+///    المنبّه أو أجّل المهمة.
+/// 3. تعويض عند فتح التطبيق وعودته للواجهة.
+/// 4. تنبيه 22:00 قبل النسخة بنصف ساعة، وهو ثانوي فقط.
 @pragma('vm:entry-point')
 void daftarBackupCallback() {
   Workmanager().executeTask((task, inputData) async {
@@ -16,38 +20,62 @@ void daftarBackupCallback() {
       if (task == 'daftarBackupReminder') {
         await NotificationService.showDailyReminder();
       } else {
-        final customers = await Store.load();
-        await BackupService.saveDatedBackup(customers);
+        await maybeCatchUpBackup();
       }
       await CloudNotificationService.flushPending();
     } catch (_) {
-      // لا نفشل المهمة حتى لا تتكرر بلا فائدة؛ التعويض عند فتح التطبيق.
+      // لا نفشل المهمة حتى لا تتكرر بلا فائدة؛ المنبّه الدقيق
+      // والتعويض عند فتح التطبيق طبقتان إضافيتان.
     }
     return true;
   });
 }
 
-/// جدولة يومية 1:00 ليلًا + تنبيه 12:30 + تعويض فوري إن فاتت نسخة اليوم.
+/// هل النسخة مستحقة الآن؟
+/// - إن مرّت 22:30 اليوم ولم تُحفظ نسخة بعدها.
+/// - أو إن آخر نسخة أقدم من 24 ساعة، في أي وقت من اليوم.
+/// تُحفظ النسخة دائمًا حتى لو لا زبائن بعد، ليكون لكل يوم ملف مؤرخ.
+Future<void> maybeCatchUpBackup() async {
+  try {
+    final now = DateTime.now();
+    final todayBackup = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      BackupAlarmService.backupHour,
+      BackupAlarmService.backupMinute,
+    );
+    final last = await BackupService.lastBackupAt();
+    final dueToday = now.isAfter(todayBackup) &&
+        (last == null || last.isBefore(todayBackup));
+    final overdue =
+        last == null || now.difference(last) > const Duration(hours: 24);
+    if (dueToday || overdue) {
+      final customers = await Store.load();
+      await BackupService.saveDatedBackup(customers);
+    }
+  } catch (_) {}
+}
+
+/// جدولة المنبّه الدقيق 22:30 + WorkManager كل 6 ساعات +
+/// تنبيه 22:00 + تعويض فوري إن فاتت نسخة مستحقة.
 Future<void> initBackupScheduler() async {
+  // الطبقة الصارمة أولًا: منبّه دقيق يكتب الملف أصليًا.
+  await BackupAlarmService.scheduleNextDailyBackup();
   try {
     await Workmanager().initialize(daftarBackupCallback);
     final now = DateTime.now();
-    var nextBackup = DateTime(now.year, now.month, now.day, 1);
-    if (!nextBackup.isAfter(now)) {
-      nextBackup = nextBackup.add(const Duration(days: 1));
-    }
+    final nextBackup = BackupAlarmService.nextBackupTime(now);
     await Workmanager().registerPeriodicTask(
       'daftar-daily-backup',
       'daftarDailyBackup',
-      frequency: const Duration(hours: 24),
+      // كل 6 ساعات بدل 24: فرص تعويض إن أجّل النظام أي طبقة.
+      frequency: const Duration(hours: 6),
       initialDelay: nextBackup.difference(now),
       existingWorkPolicy: ExistingWorkPolicy.update,
       constraints: Constraints(networkType: NetworkType.notRequired),
     );
-    var nextReminder = DateTime(now.year, now.month, now.day, 0, 30);
-    if (!nextReminder.isAfter(now)) {
-      nextReminder = nextReminder.add(const Duration(days: 1));
-    }
+    final nextReminder = BackupAlarmService.nextReminderTime(now);
     await Workmanager().registerPeriodicTask(
       'daftar-backup-reminder',
       'daftarBackupReminder',
@@ -57,18 +85,6 @@ Future<void> initBackupScheduler() async {
       constraints: Constraints(networkType: NetworkType.notRequired),
     );
   } catch (_) {}
-  // تعويض: إن مرّت 1:00 اليوم ولم تُحفظ نسخة، احفظ الآن عند الفتح.
-  try {
-    final now = DateTime.now();
-    final todayOneAm = DateTime(now.year, now.month, now.day, 1);
-    if (now.isAfter(todayOneAm)) {
-      final last = await BackupService.lastBackupAt();
-      if (last == null || last.isBefore(todayOneAm)) {
-        final customers = await Store.load();
-        if (customers.isNotEmpty) {
-          await BackupService.saveDatedBackup(customers);
-        }
-      }
-    }
-  } catch (_) {}
+  // تعويض: إن فاتت 22:30 أو مرّ أكثر من 24 ساعة، احفظ الآن.
+  await maybeCatchUpBackup();
 }

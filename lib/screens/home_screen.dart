@@ -190,7 +190,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     if (loading) {
       return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+        body: DaftarBackground(
+          child: Center(child: CircularProgressIndicator()),
+        ),
       );
     }
     final pages = [
@@ -216,7 +218,8 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
     return Scaffold(
       drawer: _drawer(context),
-      body: Stack(
+      body: DaftarBackground(
+        child: Stack(
         children: [
           SafeArea(
             bottom: false,
@@ -263,6 +266,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: GlassNav(index: index, items: _items, onTap: _goTo),
           ),
         ],
+        ),
       ),
     );
   }
@@ -335,18 +339,18 @@ class _HomeScreenState extends State<HomeScreen> {
         borderRadius:
             const BorderRadius.horizontal(left: Radius.circular(32)),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+          filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
           child: Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: dark
                     ? [
-                        const Color(0xFF2A1B10).withValues(alpha: 0.93),
-                        const Color(0xFF14100D).withValues(alpha: 0.95),
+                        const Color(0xFF3A2113).withValues(alpha: 0.94),
+                        const Color(0xFF17110D).withValues(alpha: 0.96),
                       ]
                     : [
-                        const Color(0xFFFFE3C2).withValues(alpha: 0.90),
-                        const Color(0xFFFFFBF5).withValues(alpha: 0.93),
+                        const Color(0xFFFFD9A8).withValues(alpha: 0.92),
+                        const Color(0xFFFFFBF5).withValues(alpha: 0.94),
                       ],
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
@@ -502,7 +506,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const Padding(
                   padding: EdgeInsets.fromLTRB(18, 4, 18, 16),
-                  child: Text('© issa • نسخة 0.3.0',
+                  child: Text(
+                      '© issa • نسخة ${UpdateService.currentVersion}',
                       style: TextStyle(color: Colors.grey, fontSize: 12)),
                 ),
               ]),

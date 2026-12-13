@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../app/theme.dart';
+import '../services/backup_alarm_service.dart';
 
-/// بطاقة عدّاد حي للنسخ الاحتياطي اليومي القادم الساعة 1:00 ليلًا.
-/// النسخ اليومي 1:00 ليلًا مع إشعار تنبيه 12:30 وإشعارات بدء/نتيجة.
+/// بطاقة عدّاد حي للنسخ الاحتياطي اليومي القادم الساعة 22:30.
+/// منبّه دقيق يكتب الملف مباشرة، وتنبيه ثانوي 22:00.
 class BackupCountdownCard extends StatefulWidget {
   const BackupCountdownCard({super.key});
   @override
@@ -23,8 +24,7 @@ class _BackupCountdownCardState extends State<BackupCountdownCard> {
 
   void _tick() {
     final now = DateTime.now();
-    var next = DateTime(now.year, now.month, now.day, 1);
-    if (!next.isAfter(now)) next = next.add(const Duration(days: 1));
+    final next = BackupAlarmService.nextBackupTime(now);
     if (mounted) setState(() => _left = next.difference(now));
   }
 
@@ -44,7 +44,7 @@ class _BackupCountdownCardState extends State<BackupCountdownCard> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF37474F), Color(0xFF102027)],
+          colors: [Color(0xFF6D3B16), Color(0xFF263238), Color(0xFF102027)],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
@@ -82,7 +82,7 @@ class _BackupCountdownCardState extends State<BackupCountdownCard> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  'القادم الليلة الساعة 1:00 — بعد $h ساعة و$m دقيقة',
+                  'القادم الليلة 10:30 — بعد $h ساعة و$m دقيقة',
                   style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.82),
                       fontSize: 13),

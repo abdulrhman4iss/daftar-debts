@@ -27,14 +27,30 @@ class CustomerTile extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        leading: CircleAvatar(
-          radius: 24,
-          backgroundColor: daftarOrange.withValues(alpha: 0.16),
+        leading: Container(
+          width: 48,
+          height: 48,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              colors: [daftarAmber, daftarOrange, daftarDeepOrange],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x33E65100),
+                blurRadius: 10,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
           child: Text(
             c.name.trim().isEmpty ? '؟' : c.name.trim().characters.first,
             style: const TextStyle(
-                color: daftarDeepOrange,
-                fontWeight: FontWeight.w800,
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
                 fontSize: 19),
           ),
         ),

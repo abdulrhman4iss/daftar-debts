@@ -110,7 +110,7 @@ Future<void> showAboutDaftar(BuildContext context) async {
         'دفتر الديون — نسخة ${UpdateService.currentVersion}\n\n'
         'تطبيق ديون عربي سهل وحديث لصاحب البقالة: '
         'يشتغل بدون إنترنت، كشف حساب نصي وPDF، تقارير، '
-        'تكرار تلقائي، ونسخ احتياطي يومي الساعة 1:00 ليلًا.\n\n'
+        'تكرار تلقائي، ونسخ احتياطي يومي الساعة 10:30 ليلًا.\n\n'
         '© issa',
       ),
       actions: [

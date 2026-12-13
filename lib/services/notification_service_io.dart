@@ -12,8 +12,8 @@ import 'cloud_notification_service.dart';
 /// 2. طبقة سحابية بسيطة (CloudNotificationService): تسجيل الحدث
 ///    محليًا دائمًا + POST اختياري لنقطة نهاية webhook إن ضُبطت،
 ///    مع صندوق صادر تعيد مهمة WorkManager إرساله.
-/// 3. الجدولة اليومية عبر WorkManager (تنبيه 12:30 ليلًا قبل نسخة
-///    1:00) + تعويض عند فتح التطبيق.
+/// 3. الجدولة اليومية عبر WorkManager (تنبيه 22:00 قبل نسخة
+///    22:30) + تعويض عند فتح التطبيق.
 ///
 /// نفس الواجهة السابقة تمامًا حتى لا يتغير أي مستدعٍ:
 /// تنبيه قبل النسخ، إشعار بدء، نجاح باسم الملف ومساره، فشل.
@@ -28,7 +28,7 @@ class NotificationService {
 
   static const _reminderTitle = '⏰ النسخ الاحتياطي اليومي';
   static const _reminderBody = 'راح يتم تنفيذ النسخة الاحتياطية '
-      'الساعة 1:00 ليلًا في DB/ديون داخل جهازك.';
+      'الساعة 10:30 ليلًا في DB/ديون داخل جهازك.';
 
   static bool _initialized = false;
 
@@ -87,7 +87,7 @@ class NotificationService {
     } catch (_) {}
   }
 
-  /// تنبيه يومي قبل النسخ بنصف ساعة (12:30 ليلًا).
+  /// تنبيه يومي قبل النسخ بنصف ساعة (22:00).
   /// يُجدول أصليًا عبر AlarmManager في MainActivity، وتُعيده أيضًا
   /// مهمة WorkManager اليومية (daftarBackupReminder) وتعويض الفتح،
   /// فلا يعتمد على مكتبة جدولة خارجية.
@@ -96,15 +96,15 @@ class NotificationService {
     await init();
     try {
       await _channel.invokeMethod('scheduleDailyReminder', {
-        'hour': 0,
-        'minute': 30,
+        'hour': 22,
+        'minute': 0,
         'title': _reminderTitle,
         'body': _reminderBody,
       });
     } catch (_) {}
   }
 
-  /// يعرض تنبيه 12:30 (تستدعيه مهمة WorkManager المجدولة).
+  /// يعرض تنبيه 22:00 (تستدعيه مهمة WorkManager المجدولة).
   static Future<void> showDailyReminder() => _show(
         _reminderId,
         _reminderTitle,

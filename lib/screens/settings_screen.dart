@@ -1,6 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../app/theme.dart';
 import '../models/customer.dart';
+import '../services/backup_alarm_service.dart';
 import '../services/backup_service.dart';
 import '../services/notification_service.dart';
 import '../services/sms_service.dart';
@@ -76,9 +80,7 @@ class SettingsScreen extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.upload_outlined),
               title: const Text('اعمل نسخة احتياطية الآن'),
-              subtitle: const Text(
-                  'حفظ ملف مؤرخ في DB/ديون داخل الجهاز، ثم الانتقال '
-                  'إلى صفحة الملفات وفتح مجموعة تاريخ اليوم'),
+              subtitle: const Text('ملف مؤرخ في DB/ديون'),
               onTap: () async {
                 final r = await BackupService.saveDatedBackup(customers,
                     requestPermission: true,
@@ -110,7 +112,7 @@ class SettingsScreen extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.download_outlined),
               title: const Text('استرجاع قاعدة البيانات'),
-              subtitle: const Text('اختر ملف نسخة من DB/ديون أو من الملفات لاسترجاعه'),
+              subtitle: const Text('اختر ملفًا من DB/ديون أو الملفات'),
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -125,16 +127,8 @@ class SettingsScreen extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         const _BackupNotificationsToggleCard(),
-        const Padding(
-          padding: EdgeInsets.only(top: 8),
-          child: Text(
-            'تُحفظ نسخة مؤرخة تلقائيًا كل يوم الساعة 1:00 ليلًا في '
-            'DB/ديون داخل الجهاز. ومن صفحة الملفات تقدر تفتح '
-            'المجلد في ملفات تلفونك وترفع أي نسخة بنفسك إلى '
-            'Drive أو أي مكان، وتسترجعها لاحقًا من داخل التطبيق.',
-            style: TextStyle(color: Colors.grey, fontSize: 12.5),
-          ),
-        ),
+        const SizedBox(height: 10),
+        const _NightlyBackupCard(),
         const SizedBox(height: 22),
         Card(
           child: Column(children: [
@@ -161,10 +155,30 @@ class SettingsScreen extends StatelessWidget {
               ),
               title: const Text('حول التطبيق'),
               subtitle: const Text(
-                  'دفتر الديون — نسخة 0.3.0\nتطبيق ديون سهل لصاحب البقالة، يشتغل بدون إنترنت.\n© issa'),
-              isThreeLine: true,
+                  'دفتر الديون — نسخة ${UpdateService.currentVersion} • © issa'),
             ),
           ]),
+        ),
+        const SizedBox(height: 18),
+        Center(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: () => unawaited(launchUrl(
+              Uri.parse('https://wa.me/967773360830'),
+              mode: LaunchMode.externalApplication,
+            )),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Text(
+                'صاحب التطبيق: عيسى — ‎+967 773 360 830‎',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
         ),
       ],
     );
@@ -194,8 +208,7 @@ class _SmsToggleCardState extends State<_SmsToggleCard> {
         secondary: const Icon(Icons.sms_outlined),
         title: const Text('رسالة SMS عند الحفظ'),
         subtitle: const Text(
-            'عند إضافة زبون أو دين أو دفعة، تظهر نافذة تأكيد قبل إرسال '
-            'رسالة لرقم الزبون فيها المبلغ والمتبقي عليه — وتقدر ترفض الإرسال'),
+'تأكيد قبل إرسال كشف قصير للزبون'),
         value: _enabled ?? true,
         onChanged: (v) async {
           setState(() => _enabled = v);
@@ -232,13 +245,193 @@ class _BackupNotificationsToggleCardState
         secondary: const Icon(Icons.notifications_active_outlined),
         title: const Text('إشعارات النسخ الاحتياطي'),
         subtitle: const Text(
-            'تنبيه 12:30 ليلًا قبل النسخ، وإشعار عند بدئه '
-            'ونجاحه أو فشله، وعند النسخ اليدوي'),
+'تنبيه 10:00 وإشعار نتيجة النسخ'),
         value: _enabled ?? true,
         onChanged: (v) async {
           setState(() => _enabled = v);
           await NotificationService.setEnabled(v);
         },
+      ),
+    );
+  }
+}
+
+class _NightlyBackupCard extends StatefulWidget {
+  const _NightlyBackupCard();
+
+  @override
+  State<_NightlyBackupCard> createState() => _NightlyBackupCardState();
+}
+
+class _NightlyBackupCardState extends State<_NightlyBackupCard>
+    with WidgetsBindingObserver {
+  bool? _exactAllowed;
+  bool? _batteryFree;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_refresh());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_refresh());
+  }
+
+  Future<void> _refresh() async {
+    final exact = await BackupAlarmService.canScheduleExactAlarms();
+    final battery =
+        await BackupAlarmService.isIgnoringBatteryOptimizations();
+    if (!mounted) return;
+    setState(() {
+      _exactAllowed = exact;
+      _batteryFree = battery;
+    });
+  }
+
+  Widget _status(String label, bool? ok) {
+    final color = ok == null
+        ? Colors.grey
+        : ok
+            ? Colors.green.shade600
+            : Colors.red.shade600;
+    return Row(
+      children: [
+        Icon(
+          ok == null
+              ? Icons.hourglass_empty_rounded
+              : ok
+                  ? Icons.check_circle_rounded
+                  : Icons.warning_amber_rounded,
+          size: 18,
+          color: color,
+        ),
+        const SizedBox(width: 7),
+        Expanded(child: Text(label, style: const TextStyle(fontSize: 13))),
+        Text(
+          ok == null ? '…' : ok ? 'جاهز' : 'يحتاج سماح',
+          style: TextStyle(
+            color: color,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.alarm_rounded),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'النسخ الاحتياطي الليلي 10:30',
+                    style: TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'تحديث الحالة',
+                  onPressed: _refresh,
+                  icon: const Icon(Icons.refresh_rounded, size: 20),
+                ),
+              ],
+            ),
+            const Text(
+              'منبّه دقيق يكتب الملف وحده في DB/ديون، حتى لو التطبيق مغلق.',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            _status('المنبهات الدقيقة', _exactAllowed),
+            const SizedBox(height: 6),
+            _status('استثناء توفير الطاقة', _batteryFree),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await BackupAlarmService.requestExactAlarmPermission();
+                    await Future<void>.delayed(
+                        const Duration(milliseconds: 500));
+                    await _refresh();
+                  },
+                  icon: const Icon(Icons.alarm_on_outlined, size: 18),
+                  label: const Text('السماح بالمنبهات الدقيقة'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await BackupAlarmService
+                        .requestIgnoreBatteryOptimizations();
+                    await Future<void>.delayed(
+                        const Duration(milliseconds: 500));
+                    await _refresh();
+                  },
+                  icon: const Icon(Icons.battery_saver_outlined, size: 18),
+                  label: const Text('استثناء من توفير الطاقة'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    var opened = false;
+                    try {
+                      opened = await openAppSettings();
+                    } catch (_) {}
+                    if (!opened && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                              'الإعدادات ← التطبيقات ← دفتر الديون ← البطارية ← غير مقيد'),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.settings_outlined, size: 18),
+                  label: const Text('فتح إعدادات التطبيق'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () async {
+                  final ok =
+                      await BackupAlarmService.scheduleTestBackup(2);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        ok
+                            ? 'أغلق التطبيق الآن. بعد دقيقتين شيّك DB/ديون — لازم تلقى ملفًا جديدًا.'
+                            : 'تعذر جدولة الاختبار. اسمح بالمنبهات الدقيقة أولًا.',
+                      ),
+                      duration: const Duration(seconds: 6),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.timer_outlined),
+                label: const Text('اختبار: نسخة بعد دقيقتين'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

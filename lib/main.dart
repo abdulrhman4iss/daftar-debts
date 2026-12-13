@@ -11,7 +11,19 @@ Future<void> main() async {
   await NotificationService.init(requestPermission: true);
   await NotificationService.scheduleDailyBackupReminder();
   await initBackupScheduler();
+  WidgetsBinding.instance.addObserver(_BackupResumeObserver());
   runApp(const DaftarApp());
+}
+
+/// عند عودة التطبيق للواجهة: تعويض نسخة 22:30 إن فاتت أثناء إغلاقه
+/// أو تأجيل النظام لها ليلًا، دون انتظار فتح بارد جديد.
+class _BackupResumeObserver with WidgetsBindingObserver {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      maybeCatchUpBackup().ignore();
+    }
+  }
 }
 
 class DaftarApp extends StatelessWidget {

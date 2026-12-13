@@ -32,12 +32,23 @@ class GlassNav extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(30),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               decoration: BoxDecoration(
-                color: (dark ? Colors.black : Colors.white)
-                    .withValues(alpha: dark ? 0.45 : 0.62),
+                gradient: LinearGradient(
+                  colors: dark
+                      ? [
+                          const Color(0xFF3A281B).withValues(alpha: 0.72),
+                          Colors.black.withValues(alpha: 0.52),
+                        ]
+                      : [
+                          Colors.white.withValues(alpha: 0.78),
+                          const Color(0xFFFFE7C7).withValues(alpha: 0.68),
+                        ],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                ),
                 borderRadius: BorderRadius.circular(30),
                 border: Border.all(
                   color: Colors.white.withValues(alpha: dark ? 0.14 : 0.7),
@@ -75,10 +86,24 @@ class GlassNav extends StatelessWidget {
         curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(vertical: 7),
         decoration: BoxDecoration(
-          color: selected
-              ? daftarOrange.withValues(alpha: 0.18)
-              : Colors.transparent,
+          gradient: selected
+              ? const LinearGradient(
+                  colors: [daftarAmber, daftarOrange, daftarDeepOrange],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                )
+              : null,
+          color: selected ? null : Colors.transparent,
           borderRadius: BorderRadius.circular(24),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: daftarDeepOrange.withValues(alpha: 0.28),
+                    blurRadius: 12,
+                    offset: const Offset(0, 5),
+                  ),
+                ]
+              : null,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -89,7 +114,7 @@ class GlassNav extends StatelessWidget {
               curve: Curves.easeOutBack,
               child: Icon(
                 selected ? item.activeIcon : item.icon,
-                color: selected ? daftarDeepOrange : muted,
+                color: selected ? Colors.white : muted,
                 size: 25,
               ),
             ),
@@ -99,7 +124,7 @@ class GlassNav extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-                color: selected ? daftarDeepOrange : muted,
+                color: selected ? Colors.white : muted,
               ),
               child: Text(item.label),
             ),
