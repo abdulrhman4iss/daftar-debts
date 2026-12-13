@@ -654,7 +654,6 @@ jobs:
               '    lint {\n'
               '        checkReleaseBuilds = false\n'
               '        abortOnError = false\n'
-              '        disable("EasterEgg", "StopShip")\n'
               '    }\n'
           )
           if 'checkReleaseBuilds = false' not in t:
