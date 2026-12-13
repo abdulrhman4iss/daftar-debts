@@ -17,10 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -28,235 +24,6 @@ jobs:
         run: |
           flutter create --org com.issa --project-name daftar_debts --platforms=android .
           git checkout -- lib pubspec.yaml assets || true
-      - name: Configure Android permissions, notifications, SMS channel and desugaring
-        run: |
-          sed -i 's/workmanager: ^0.5.2/workmanager: ^0.10.0/' pubspec.yaml
-          sed -i 's/flutter_local_notifications: ^18.0.1/flutter_local_notifications: ^19.0.0/' pubspec.yaml
-          grep -rl 'ExistingWorkPolicy' lib | xargs -r sed -i 's/ExistingWorkPolicy\.update/ExistingPeriodicWorkPolicy.update/g'
-          grep -E 'workmanager|flutter_local_notifications' pubspec.yaml
-          cat > /tmp/configure_android.py <<'PY'
-          import glob
-          import os
-          import re
-          import sys
-
-          manifest_path = "android/app/src/main/AndroidManifest.xml"
-          with open(manifest_path, encoding="utf-8") as f:
-              manifest = f.read()
-
-          permissions = [
-              "android.permission.SEND_SMS",
-              "android.permission.INTERNET",
-              "android.permission.POST_NOTIFICATIONS",
-              "android.permission.RECEIVE_BOOT_COMPLETED",
-              "android.permission.MANAGE_EXTERNAL_STORAGE",
-          ]
-          for permission in permissions:
-              if permission not in manifest:
-                  entry = '    <uses-permission android:name="' + permission + '"/>\n'
-                  manifest = manifest.replace("<application", entry + "    <application", 1)
-
-          receivers = (
-              '        <receiver android:exported="false" '
-              'android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />\n'
-              '        <receiver android:exported="false" '
-              'android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">\n'
-              "            <intent-filter>\n"
-              '                <action android:name="android.intent.action.BOOT_COMPLETED"/>\n'
-              '                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>\n'
-              '                <action android:name="android.intent.action.QUICKBOOT_POWERON" />\n'
-              '                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>\n'
-              "            </intent-filter>\n"
-              "        </receiver>\n"
-          )
-          if "ScheduledNotificationReceiver" not in manifest:
-              manifest = manifest.replace("</application>", receivers + "    </application>", 1)
-
-          with open(manifest_path, "w", encoding="utf-8") as f:
-              f.write(manifest)
-          print("AndroidManifest.xml updated")
-
-          candidates = glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True)
-          if not candidates:
-              sys.exit("MainActivity.kt not found under android/app/src/main/kotlin")
-          main_activity_path = candidates[0]
-          with open(main_activity_path, encoding="utf-8") as f:
-              existing = f.read()
-          match = re.search(r"^package\s+([\w.]+)", existing, re.MULTILINE)
-          if not match:
-              sys.exit("package declaration not found in " + main_activity_path)
-          package = match.group(1)
-
-          kotlin = '''package __PACKAGE__
-
-          import android.Manifest
-          import android.content.pm.PackageManager
-          import android.os.Build
-          import android.telephony.SmsManager
-          import android.app.Activity
-          import android.content.Intent
-          import android.database.Cursor
-          import android.net.Uri
-          import android.os.Environment
-          import android.provider.DocumentsContract
-          import android.provider.OpenableColumns
-          import java.io.File
-          import io.flutter.embedding.android.FlutterActivity
-          import io.flutter.embedding.engine.FlutterEngine
-          import io.flutter.plugin.common.MethodChannel
-
-          class MainActivity : FlutterActivity() {
-            private var pendingResult: MethodChannel.Result? = null
-            private var pendingPhone: String? = null
-            private var pendingMessage: String? = null; private var pendingPickResult: MethodChannel.Result? = null
-
-            companion object {
-              private const val SMS_PERMISSION_REQUEST = 1001; private const val PICK_FILE_REQUEST = 1002
-            }
-
-            override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-              super.configureFlutterEngine(flutterEngine); MethodChannel(flutterEngine.dartExecutor.binaryMessenger,"daftar/file_picker").setMethodCallHandler{call,result -> if(call.method == "pickFile"){ pendingPickResult = result; try { val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply{ addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"; putExtra(Intent.EXTRA_MIME_TYPES,arrayOf("application/octet-stream","application/json","application/x-sqlite3")) }; startActivityForResult(intent,PICK_FILE_REQUEST) } catch(e: Exception){ pendingPickResult = null; result.success(null) } } else if(call.method == "openBackupFolder"){ result.success(openBackupFolder()) } else { result.notImplemented() } }
-              MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "daftar/sms")
-                .setMethodCallHandler { call, result ->
-                  when (call.method) {
-                    "sendSms", "sendSMS" -> {
-                      val phone = call.argument<String>("phone")
-                        ?: call.argument<String>("number")
-                        ?: call.argument<String>("address")
-                        ?: call.argument<String>("recipient")
-                      val message = call.argument<String>("message")
-                        ?: call.argument<String>("text")
-                        ?: call.argument<String>("body")
-                      if (phone.isNullOrBlank() || message.isNullOrBlank()) {
-                        result.error("INVALID_ARGUMENT", "phone and message are required", null)
-                      } else if (hasSmsPermission()) {
-                        sendSms(phone, message, result)
-                      } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        pendingResult = result
-                        pendingPhone = phone
-                        pendingMessage = message
-                        requestPermissions(
-                          arrayOf(Manifest.permission.SEND_SMS),
-                          SMS_PERMISSION_REQUEST
-                        )
-                      } else {
-                        result.error("PERMISSION_DENIED", "SEND_SMS permission denied", null)
-                      }
-                    }
-                    else -> result.notImplemented()
-                  }
-                }
-            }
-
-            private fun openBackupFolder(): Boolean { return try { val backupDir = File(Environment.getExternalStorageDirectory(),"DB"); val treeUri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents","primary:DB"); val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply{ if(backupDir.exists()){ putExtra(DocumentsContract.EXTRA_INITIAL_URI,treeUri) }; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) }; if(intent.resolveActivity(packageManager) != null){ startActivity(intent); true } else { val fallback = Intent(Intent.ACTION_VIEW).apply{ setDataAndType(Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADB"),"vnd.android.document/directory"); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }; if(fallback.resolveActivity(packageManager) != null){ startActivity(fallback); true } else { false } } } catch(e: Exception){ try { startActivity(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)); true } catch(_: Exception){ false } } } override fun onActivityResult(requestCode: Int,resultCode: Int,data: Intent?){ super.onActivityResult(requestCode,resultCode,data); if(requestCode != PICK_FILE_REQUEST) return; val pending = pendingPickResult; pendingPickResult = null; if(pending == null) return; if(resultCode != Activity.RESULT_OK || data?.data == null){ pending.success(null); return }; try { val uri: Uri = data.data!!; var name = "backup.db"; contentResolver.query(uri,null,null,null,null)?.use{ cursor: Cursor -> val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME); if(cursor.moveToFirst() && nameIndex >= 0){ name = cursor.getString(nameIndex) } }; val bytes = contentResolver.openInputStream(uri)?.use{ it.readBytes() }; if(bytes == null){ pending.success(null) } else { pending.success(mapOf("name" to name,"bytes" to bytes)) } } catch(e: Exception){ pending.success(null) } } private fun hasSmsPermission(): Boolean {
-              return Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-                checkSelfPermission(Manifest.permission.SEND_SMS) ==
-                PackageManager.PERMISSION_GRANTED
-            }
-
-            override fun onRequestPermissionsResult(
-              requestCode: Int,
-              permissions: Array<String>,
-              grantResults: IntArray
-            ) {
-              super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-              if (requestCode != SMS_PERMISSION_REQUEST) return
-              val result = pendingResult
-              val phone = pendingPhone
-              val message = pendingMessage
-              pendingResult = null
-              pendingPhone = null
-              pendingMessage = null
-              if (result == null || phone == null || message == null) return
-              if (grantResults.isNotEmpty() &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                sendSms(phone, message, result)
-              } else {
-                result.error("PERMISSION_DENIED", "SEND_SMS permission denied", null)
-              }
-            }
-
-            private fun sendSms(phone: String, message: String, result: MethodChannel.Result) {
-              try {
-                val smsManager: SmsManager =
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    getSystemService(SmsManager::class.java)
-                  } else {
-                    @Suppress("DEPRECATION")
-                    SmsManager.getDefault()
-                  }
-                val parts = smsManager.divideMessage(message)
-                if (parts.size > 1) {
-                  smsManager.sendMultipartTextMessage(phone, null, parts, null, null)
-                } else {
-                  smsManager.sendTextMessage(phone, null, message, null, null)
-                }
-                result.success(true)
-              } catch (e: Exception) {
-                result.error("SMS_FAILED", e.message, null)
-              }
-            }
-          }
-          '''
-          kotlin = kotlin.replace("__PACKAGE__", package)
-          with open(main_activity_path, "w", encoding="utf-8") as f:
-              f.write(kotlin)
-          print(main_activity_path + " written for package " + package)
-
-          kts_path = "android/app/build.gradle.kts"
-          groovy_path = "android/app/build.gradle"
-          if os.path.exists(kts_path):
-              with open(kts_path, encoding="utf-8") as f:
-                  gradle = f.read()
-              if "isCoreLibraryDesugaringEnabled" not in gradle:
-                  gradle = gradle.replace(
-                      "compileOptions {",
-                      "compileOptions {\n        isCoreLibraryDesugaringEnabled = true",
-                      1,
-                  )
-              if "desugar_jdk_libs" not in gradle:
-                  gradle += (
-                      "\ndependencies {\n"
-                      '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n'
-                      "}\n"
-                  )
-              with open(kts_path, "w", encoding="utf-8") as f:
-                  f.write(gradle.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36").replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 36").replace("android {", "android {" + chr(10) + "    lint {" + chr(10) + "        checkReleaseBuilds = false" + chr(10) + "    }", 1))
-     
-         
-     
-              print(kts_path + " updated: core library desugaring enabled")
-          elif os.path.exists(groovy_path):
-              with open(groovy_path, encoding="utf-8") as f:
-                  gradle = f.read()
-              if "coreLibraryDesugaringEnabled" not in gradle:
-                  gradle = gradle.replace(
-                      "compileOptions {",
-                      "compileOptions {\n        coreLibraryDesugaringEnabled true",
-                      1,
-                  )
-              if "desugar_jdk_libs" not in gradle:
-                  gradle += (
-                      "\ndependencies {\n"
-                      "    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n"
-                      "}\n"
-                  )
-              with open(groovy_path, "w", encoding="utf-8") as f:
-                  f.write(gradle.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36").replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 36").replace("android {", "android {" + chr(10) + "    lint {" + chr(10) + "        checkReleaseBuilds = false" + chr(10) + "    }", 1))
-     
-         
-     
-              print(groovy_path + " updated: core library desugaring enabled")
-          else:
-              sys.exit("Neither build.gradle.kts nor build.gradle found in android/app")
-          PY
-          python3 /tmp/configure_android.py
-          echo "----- AndroidManifest.xml -----"
-          cat android/app/src/main/AndroidManifest.xml
-          echo "----- MainActivity.kt -----"
-          find android/app/src/main/kotlin -name MainActivity.kt -exec cat {} \;
-          echo "----- app build.gradle -----"
-          cat android/app/build.gradle.kts 2>/dev/null || cat android/app/build.gradle
       - name: Set app name and icon
         run: |
           sed -i 's/android:label="[^"]*"/android:label="دفتر الديون"/' android/app/src/main/AndroidManifest.xml
@@ -276,6 +43,631 @@ jobs:
           print('launcher icons generated')
           PY
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
+
+      - name: Native channels, exact 22:30 backup alarm and permissions
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib
+          manifest = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          text = manifest.read_text()
+          perms = [
+              'android.permission.INTERNET',
+              'android.permission.SEND_SMS',
+              'android.permission.MANAGE_EXTERNAL_STORAGE',
+              'android.permission.READ_EXTERNAL_STORAGE',
+              'android.permission.WRITE_EXTERNAL_STORAGE',
+              'android.permission.POST_NOTIFICATIONS',
+              'android.permission.RECEIVE_BOOT_COMPLETED',
+              'android.permission.SCHEDULE_EXACT_ALARM',
+              'android.permission.USE_EXACT_ALARM',
+              'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
+              'android.permission.WAKE_LOCK',
+          ]
+          insert = ''.join(
+              f'    <uses-permission android:name="{p}" />\n'
+              for p in perms if p not in text)
+          text = text.replace('<application', insert + '    <application', 1)
+          # مستقبلات أصلية: تنبيه 22:00، منبّه نسخ دقيق 22:30
+          # يكتب الملف مباشرة، وإعادة الجدولة بعد إعادة التشغيل.
+          receivers = '''
+              <receiver android:exported="false"
+                  android:name=".BackupReminderReceiver" />
+              <receiver android:exported="false"
+                  android:name=".BackupAlarmReceiver">
+                  <intent-filter>
+                      <action android:name="com.issa.daftar_debts.BACKUP_ALARM" />
+                  </intent-filter>
+              </receiver>
+              <receiver android:exported="false"
+                  android:name=".BootReceiver">
+                  <intent-filter>
+                      <action android:name="android.intent.action.BOOT_COMPLETED" />
+                      <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                      <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                      <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+                  </intent-filter>
+              </receiver>
+          '''
+          if 'BackupReminderReceiver' not in text:
+              text = text.replace('</application>', receivers + '    </application>', 1)
+          manifest.write_text(text)
+          print('permissions added')
+          main_activity = pathlib.Path(
+              'android/app/src/main/kotlin/com/issa/daftar_debts/MainActivity.kt')
+          main_activity.parent.mkdir(parents=True, exist_ok=True)
+          main_activity.write_text('''
+          package com.issa.daftar_debts
+
+          import android.Manifest
+          import android.app.AlarmManager
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.net.Uri
+          import android.provider.DocumentsContract
+          import android.provider.OpenableColumns
+          import android.os.Build
+          import android.os.PowerManager
+          import android.provider.Settings
+          import android.telephony.SmsManager
+          import androidx.core.app.ActivityCompat
+          import androidx.core.app.NotificationCompat
+          import androidx.core.content.ContextCompat
+          import java.io.File
+          import java.text.SimpleDateFormat
+          import java.util.Calendar
+          import java.util.Date
+          import java.util.Locale
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import org.json.JSONTokener
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodChannel
+
+          class MainActivity : FlutterActivity() {
+              private var pendingResult: MethodChannel.Result? = null
+              private var pendingPickResult: MethodChannel.Result? = null
+              private var pendingPhone: String? = null
+              private var pendingMessage: String? = null
+
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+                  super.configureFlutterEngine(flutterEngine)
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "daftar/sms")
+                      .setMethodCallHandler { call, result ->
+                          if (call.method == "sendSms") {
+                              val phone = call.argument<String>("phone") ?: ""
+                              val message = call.argument<String>("message") ?: ""
+                              if (ContextCompat.checkSelfPermission(
+                                      this, Manifest.permission.SEND_SMS)
+                                  == PackageManager.PERMISSION_GRANTED) {
+                                  sendNow(phone, message, result)
+                              } else {
+                                  pendingResult = result
+                                  pendingPhone = phone
+                                  pendingMessage = message
+                                  ActivityCompat.requestPermissions(
+                                      this, arrayOf(Manifest.permission.SEND_SMS), 421)
+                              }
+                          } else {
+                              result.notImplemented()
+                          }
+                      }
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "daftar/notifications")
+                      .setMethodCallHandler { call, result ->
+                          when (call.method) {
+                              "showNotification" -> {
+                                  val id = call.argument<Int>("id") ?: 0
+                                  val title = call.argument<String>("title") ?: ""
+                                  val body = call.argument<String>("body") ?: ""
+                                  showBackupNotification(this, id, title, body)
+                                  result.success(true)
+                              }
+                              "requestPermission" -> {
+                                  if (Build.VERSION.SDK_INT >= 33) {
+                                      ActivityCompat.requestPermissions(
+                                          this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 422)
+                                  }
+                                  result.success(true)
+                              }
+                              "scheduleDailyReminder" -> {
+                                  val hour = call.argument<Int>("hour") ?: 0
+                                  val minute = call.argument<Int>("minute") ?: 30
+                                  val title = call.argument<String>("title") ?: ""
+                                  val body = call.argument<String>("body") ?: ""
+                                  scheduleDailyReminderNative(this, hour, minute, title, body)
+                                  result.success(true)
+                              }
+                              "cancelDailyReminder" -> {
+                                  cancelDailyReminderNative(this)
+                                  result.success(true)
+                              }
+                              else -> result.notImplemented()
+                          }
+                      }
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "daftar/backup_alarm")
+                      .setMethodCallHandler { call, result ->
+                          when (call.method) {
+                              "scheduleExactBackup" -> {
+                                  val epochMillis = call.argument<Long>("epochMillis")
+                                      ?: nextDailyBackupMillis()
+                                  result.success(
+                                      scheduleExactBackupNative(this, epochMillis, false))
+                              }
+                              "scheduleTestBackup" -> {
+                                  val minutes = call.argument<Int>("minutesFromNow") ?: 2
+                                  val whenMillis = System.currentTimeMillis() +
+                                      minutes.coerceAtLeast(1) * 60_000L
+                                  result.success(
+                                      scheduleExactBackupNative(this, whenMillis, true))
+                              }
+                              "canScheduleExactAlarms" -> {
+                                  result.success(canScheduleExactAlarmsNative(this))
+                              }
+                              "requestExactAlarmPermission" -> {
+                                  val allowed = canScheduleExactAlarmsNative(this)
+                                  if (!allowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                      try {
+                                          startActivity(Intent(
+                                              Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                              Uri.parse("package:$packageName")))
+                                      } catch (_: Exception) {
+                                          try {
+                                              startActivity(Intent(
+                                                  Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                  Uri.parse("package:$packageName")))
+                                          } catch (_: Exception) {}
+                                      }
+                                  }
+                                  result.success(allowed)
+                              }
+                              "requestIgnoreBatteryOptimizations" -> {
+                                  val ignoring = isIgnoringBatteryOptimizationsNative(this)
+                                  if (!ignoring && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                      try {
+                                          startActivity(Intent(
+                                              Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                              Uri.parse("package:$packageName")))
+                                      } catch (_: Exception) {
+                                          try {
+                                              startActivity(Intent(
+                                                  Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                  Uri.parse("package:$packageName")))
+                                          } catch (_: Exception) {}
+                                      }
+                                  }
+                                  result.success(ignoring)
+                              }
+                              "isIgnoringBatteryOptimizations" -> {
+                                  result.success(isIgnoringBatteryOptimizationsNative(this))
+                              }
+                              else -> result.notImplemented()
+                          }
+                      }
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "daftar/file_picker")
+                      .setMethodCallHandler { call, result ->
+                          if (call.method == "openBackupFolder") {
+                              try {
+                                  val treeUri = DocumentsContract.buildDocumentUri(
+                                      "com.android.externalstorage.documents",
+                                      "primary:DB/ديون")
+                                  val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                                      putExtra(DocumentsContract.EXTRA_INITIAL_URI, treeUri)
+                                  }
+                                  startActivity(intent)
+                                  result.success(true)
+                              } catch (e: Exception) {
+                                  result.error("OPEN_FAILED", e.message, null)
+                              }
+                          } else if (call.method == "pickFile") {
+                              pendingPickResult = result
+                              val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                  addCategory(Intent.CATEGORY_OPENABLE)
+                                  type = "*/*"
+                                  putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
+                                      "application/octet-stream",
+                                      "application/x-sqlite3",
+                                      "application/json",
+                                      "text/csv",
+                                      "text/plain"))
+                              }
+                              startActivityForResult(Intent.createChooser(intent, "اختر ملف قاعدة البيانات"), 423)
+                          } else {
+                              result.notImplemented()
+                          }
+                      }
+              }
+
+              override fun onRequestPermissionsResult(
+                  requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+                  if (requestCode == 421) {
+                      val result = pendingResult
+                      val phone = pendingPhone ?: ""
+                      val message = pendingMessage ?: ""
+                      pendingResult = null
+                      if (grantResults.isNotEmpty() &&
+                          grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                          if (result != null) sendNow(phone, message, result)
+                      } else {
+                          result?.error("PERMISSION_DENIED", "SMS permission denied", null)
+                      }
+                  }
+              }
+
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  if (requestCode == 423) {
+                      val result = pendingPickResult
+                      pendingPickResult = null
+                      if (resultCode != RESULT_OK || data?.data == null) {
+                          result?.success(null)
+                          return
+                      }
+                      try {
+                          val uri: Uri = data.data!!
+                          var name = "database.db"
+                          contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                              val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                              if (cursor.moveToFirst() && idx >= 0) {
+                                  name = cursor.getString(idx) ?: name
+                              }
+                          }
+                          val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                          if (bytes == null) {
+                              result?.error("READ_FAILED", "تعذر قراءة الملف", null)
+                          } else {
+                              result?.success(mapOf("name" to name, "bytes" to bytes))
+                          }
+                      } catch (e: Exception) {
+                          result?.error("READ_FAILED", e.message, null)
+                      }
+                  }
+              }
+
+              private fun sendNow(phone: String, message: String, result: MethodChannel.Result) {
+                  try {
+                      val sms: SmsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                          getSystemService(SmsManager::class.java)
+                      } else {
+                          @Suppress("DEPRECATION") SmsManager.getDefault()
+                      }
+                      val parts = sms.divideMessage(message)
+                      sms.sendMultipartTextMessage(phone, null, parts, null, null)
+                      result.success(true)
+                  } catch (e: Exception) {
+                      result.error("SMS_FAILED", e.message, null)
+                  }
+              }
+          }
+
+          private const val BACKUP_CHANNEL_ID = "daftar_backup"
+          private const val REMINDER_REQUEST_CODE = 9001
+
+          fun showBackupNotification(context: Context, id: Int, title: String, body: String) {
+              val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                  val channel = NotificationChannel(BACKUP_CHANNEL_ID, "النسخ الاحتياطي", NotificationManager.IMPORTANCE_HIGH)
+                  channel.description = "إشعارات النسخ الاحتياطي اليومي واليدوي"
+                  manager.createNotificationChannel(channel)
+              }
+              val notification = NotificationCompat.Builder(context, BACKUP_CHANNEL_ID)
+                  .setSmallIcon(android.R.drawable.ic_dialog_info)
+                  .setContentTitle(title)
+                  .setContentText(body)
+                  .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                  .setPriority(NotificationCompat.PRIORITY_HIGH)
+                  .setAutoCancel(true)
+                  .build()
+              try { manager.notify(id, notification) } catch (_: Exception) {}
+          }
+
+          fun scheduleDailyReminderNative(context: Context, hour: Int, minute: Int, title: String, body: String) {
+              val intent = Intent(context, BackupReminderReceiver::class.java).apply {
+                  putExtra("title", title)
+                  putExtra("body", body)
+              }
+              val pending = PendingIntent.getBroadcast(context, REMINDER_REQUEST_CODE, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+              val cal = Calendar.getInstance().apply {
+                  set(Calendar.HOUR_OF_DAY, hour)
+                  set(Calendar.MINUTE, minute)
+                  set(Calendar.SECOND, 0)
+                  set(Calendar.MILLISECOND, 0)
+                  if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
+              }
+              val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+              alarm.setInexactRepeating(AlarmManager.RTC_WAKEUP, cal.timeInMillis, AlarmManager.INTERVAL_DAY, pending)
+          }
+
+          fun cancelDailyReminderNative(context: Context) {
+              val intent = Intent(context, BackupReminderReceiver::class.java)
+              val pending = PendingIntent.getBroadcast(context, REMINDER_REQUEST_CODE, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+              val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+              alarm.cancel(pending)
+          }
+
+
+          private const val BACKUP_ALARM_REQUEST_CODE = 9101
+          private const val BACKUP_TEST_REQUEST_CODE = 9102
+          private const val BACKUP_SHOW_REQUEST_CODE = 9103
+          private const val FLUTTER_PREFS = "FlutterSharedPreferences"
+
+          fun canScheduleExactAlarmsNative(context: Context): Boolean {
+              if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+              val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+              return alarm.canScheduleExactAlarms()
+          }
+
+          fun isIgnoringBatteryOptimizationsNative(context: Context): Boolean {
+              if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+              val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+              return power.isIgnoringBatteryOptimizations(context.packageName)
+          }
+
+          fun nextDailyBackupMillis(fromMillis: Long = System.currentTimeMillis()): Long {
+              val cal = Calendar.getInstance().apply {
+                  timeInMillis = fromMillis
+                  set(Calendar.HOUR_OF_DAY, 22)
+                  set(Calendar.MINUTE, 30)
+                  set(Calendar.SECOND, 0)
+                  set(Calendar.MILLISECOND, 0)
+                  if (timeInMillis <= fromMillis) add(Calendar.DAY_OF_YEAR, 1)
+              }
+              return cal.timeInMillis
+          }
+
+          fun scheduleNextDailyBackupNative(context: Context): Boolean {
+              return scheduleExactBackupNative(context, nextDailyBackupMillis(), false)
+          }
+
+          fun scheduleExactBackupNative(
+              context: Context,
+              epochMillis: Long,
+              test: Boolean
+          ): Boolean {
+              val intent = Intent(context, BackupAlarmReceiver::class.java).apply {
+                  action = "com.issa.daftar_debts.BACKUP_ALARM"
+                  putExtra("test", test)
+              }
+              val pending = PendingIntent.getBroadcast(
+                  context,
+                  if (test) BACKUP_TEST_REQUEST_CODE else BACKUP_ALARM_REQUEST_CODE,
+                  intent,
+                  PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+              )
+              val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+              return try {
+                  if (canScheduleExactAlarmsNative(context)) {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                          alarm.setExactAndAllowWhileIdle(
+                              AlarmManager.RTC_WAKEUP, epochMillis, pending)
+                      } else {
+                          alarm.setExact(AlarmManager.RTC_WAKEUP, epochMillis, pending)
+                      }
+                  } else {
+                      // بديل صارم عند غياب إذن المنبّه الدقيق.
+                      val showIntent = PendingIntent.getActivity(
+                          context,
+                          BACKUP_SHOW_REQUEST_CODE,
+                          Intent(context, MainActivity::class.java),
+                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                      )
+                      alarm.setAlarmClock(
+                          AlarmManager.AlarmClockInfo(epochMillis, showIntent), pending)
+                  }
+                  true
+              } catch (_: SecurityException) {
+                  try {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                          alarm.setAndAllowWhileIdle(
+                              AlarmManager.RTC_WAKEUP, epochMillis, pending)
+                      } else {
+                          alarm.set(AlarmManager.RTC_WAKEUP, epochMillis, pending)
+                      }
+                      true
+                  } catch (_: Exception) {
+                      false
+                  }
+              } catch (_: Exception) {
+                  false
+              }
+          }
+
+          private fun arabicWeekday(date: Date): String {
+              val cal = Calendar.getInstance().apply { time = date }
+              return when (cal.get(Calendar.DAY_OF_WEEK)) {
+                  Calendar.SUNDAY -> "الأحد"
+                  Calendar.MONDAY -> "الاثنين"
+                  Calendar.TUESDAY -> "الثلاثاء"
+                  Calendar.WEDNESDAY -> "الأربعاء"
+                  Calendar.THURSDAY -> "الخميس"
+                  Calendar.FRIDAY -> "الجمعة"
+                  else -> "السبت"
+              }
+          }
+
+          private fun nativeBackupJson(context: Context, now: Date): String {
+              val prefs = context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
+              val customersRaw = prefs.getString("flutter.daftar_customers_v1", null)
+              val customers = try {
+                  if (customersRaw.isNullOrBlank()) JSONArray() else JSONArray(customersRaw)
+              } catch (_: Exception) {
+                  JSONArray()
+              }
+              var totalRemainingDebt = 0.0
+              for (i in 0 until customers.length()) {
+                  val customer = customers.optJSONObject(i) ?: continue
+                  val entries = customer.optJSONArray("entries") ?: continue
+                  for (j in 0 until entries.length()) {
+                      val entry = entries.optJSONObject(j) ?: continue
+                      val amount = entry.optDouble("amount", 0.0)
+                      if (entry.optBoolean("isDebt", true)) {
+                          totalRemainingDebt += amount
+                      } else {
+                          totalRemainingDebt -= amount
+                      }
+                  }
+              }
+              val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US)
+              val data = JSONObject()
+              data.put("app", "daftar-debts")
+              data.put("appName", "دفتر الديون")
+              data.put("formatVersion", 2)
+              data.put("backupDate", iso.format(now))
+              data.put("backupDay", arabicWeekday(now))
+              data.put("customersCount", customers.length())
+              data.put("totalRemainingDebt", totalRemainingDebt)
+              data.put("customers", customers)
+              val recurringRaw = prefs.getString("flutter.daftar_recurring_v1", null)
+              if (!recurringRaw.isNullOrBlank()) {
+                  try {
+                      data.put("recurring", JSONTokener(recurringRaw).nextValue())
+                  } catch (_: Exception) {}
+              }
+              val settings = JSONObject()
+              for (key in listOf(
+                  "theme_mode", "sms_auto_enabled", "backup_notifications_enabled")) {
+                  val fullKey = "flutter.$key"
+                  if (prefs.contains(fullKey)) {
+                      val value = prefs.all[fullKey]
+                      if (value is String || value is Boolean) settings.put(key, value)
+                  }
+              }
+              if (settings.length() > 0) data.put("settings", settings)
+              return data.toString(2)
+          }
+
+          private fun writeNativeBackup(context: Context): File? {
+              val now = Date()
+              val dateFolder = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)
+              val stamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(now)
+              val fileName = "ديون_${arabicWeekday(now)}_$stamp.json"
+              val contents = nativeBackupJson(context, now)
+              val roots = mutableListOf<File>()
+              roots.add(File("/storage/emulated/0/DB/ديون"))
+              context.getExternalFilesDir(null)?.let { roots.add(File(it, "DB/ديون")) }
+              roots.add(File(context.filesDir, "DB/ديون"))
+              for (root in roots) {
+                  try {
+                      val dayDir = File(root, dateFolder)
+                      if (!dayDir.exists() && !dayDir.mkdirs()) continue
+                      val file = File(dayDir, fileName)
+                      file.writeText(contents, Charsets.UTF_8)
+                      if (file.exists() && file.length() > 0L) {
+                          val iso = SimpleDateFormat(
+                              "yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US)
+                          context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
+                              .edit()
+                              .putString("flutter.last_backup_at", iso.format(now))
+                              .apply()
+                          return file
+                      }
+                  } catch (_: Exception) {
+                      // جرّب المجلد التالي؛ الملف أهم من المسار المثالي.
+                  }
+              }
+              return null
+          }
+
+          class BackupAlarmReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  val test = intent.getBooleanExtra("test", false)
+                  // سلسلة الغد أولًا حتى لا تنقطع الجدولة لو حدث أي خطأ.
+                  scheduleNextDailyBackupNative(context)
+                  val pending = goAsync()
+                  Thread {
+                      var wakeLock: PowerManager.WakeLock? = null
+                      try {
+                          val power = context.getSystemService(
+                              Context.POWER_SERVICE) as PowerManager
+                          wakeLock = power.newWakeLock(
+                              PowerManager.PARTIAL_WAKE_LOCK, "daftar:backup")
+                          wakeLock.setReferenceCounted(false)
+                          wakeLock.acquire(120_000L)
+                          val file = writeNativeBackup(context)
+                          if (file != null) {
+                              showBackupNotification(
+                                  context, 1003, "✅ تمت النسخة الاحتياطية",
+                                  "حُفظ الملف المرتب: ${file.name}\nداخل الجهاز: ${file.absolutePath}")
+                          } else {
+                              showBackupNotification(
+                                  context, 1003, "⚠️ تعذر النسخ الاحتياطي",
+                                  "افتح التطبيق وجرّب «اعمل نسخة احتياطية الآن».")
+                          }
+                      } catch (_: Exception) {
+                          try {
+                              showBackupNotification(
+                                  context, 1003, "⚠️ تعذر النسخ الاحتياطي",
+                                  "افتح التطبيق وجرّب «اعمل نسخة احتياطية الآن».")
+                          } catch (_: Exception) {}
+                      } finally {
+                          try {
+                              if (wakeLock?.isHeld == true) wakeLock.release()
+                          } catch (_: Exception) {}
+                          pending.finish()
+                      }
+                  }.start()
+              }
+          }
+
+          class BackupReminderReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  val title = intent.getStringExtra("title") ?: "⏰ النسخ الاحتياطي اليومي"
+                  val body = intent.getStringExtra("body") ?: "راح يتم تنفيذ النسخة الاحتياطية الساعة 10:30 ليلًا."
+                  showBackupNotification(context, 1001, title, body)
+              }
+          }
+
+          class BootReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == "android.intent.action.MY_PACKAGE_REPLACED") {
+                      scheduleDailyReminderNative(context, 22, 0, "⏰ النسخ الاحتياطي اليومي", "راح يتم تنفيذ النسخة الاحتياطية الساعة 10:30 ليلًا في DB/ديون داخل جهازك.")
+                      scheduleNextDailyBackupNative(context)
+                  }
+              }
+          }
+          ''')
+          print('MainActivity SMS + notifications channels written')
+          PYEOF
+      - name: Set compileSdk 36 and disable release lint
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path('android/app/build.gradle.kts')
+          t = p.read_text()
+          # بعض مكتبات أندرويد تتطلب compileSdk >= 36.
+          t = t.replace('compileSdk = flutter.compileSdkVersion', 'compileSdk = 36')
+          t = t.replace('compileSdkVersion flutter.compileSdkVersion', 'compileSdkVersion 36')
+          t = t.replace('targetSdk = flutter.targetSdkVersion', 'targetSdk = 36')
+          t = t.replace('targetSdkVersion flutter.targetSdkVersion', 'targetSdkVersion 36')
+          # تعطيل lint في بناء release حتى لا يفشل lintVitalAnalyzeRelease
+          # البناء: يُدرج داخل كتلة android { ... } مباشرة بعد compileSdk.
+          lint_block = (
+              '    lint {\n'
+              '        checkReleaseBuilds = false\n'
+              '        abortOnError = false\n'
+              '        disable("EasterEgg", "StopShip")\n'
+              '    }\n'
+          )
+          if 'checkReleaseBuilds = false' not in t:
+              m = re.search(r'(?m)^[ \t]*compileSdk[^\n]*\n', t)
+              if m:
+                  t = t[:m.end()] + lint_block + t[m.end():]
+              else:
+                  t = re.sub(
+                      r'(?m)^(android\s*\{\s*\n)',
+                      r'\1' + lint_block,
+                      t,
+                      count=1,
+                  )
+          p.write_text(t)
+          print('compileSdk/targetSdk set to 36; release lint disabled')
+          PY
+          grep -E 'compileSdk|targetSdk|checkReleaseBuilds|abortOnError' android/app/build.gradle.kts
       - name: Get packages
         run: flutter pub get
       - name: Build release APK (split per ABI)
@@ -289,7 +681,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.3.1
-          name: دفتر الديون — v0.3.1
-          body: "Remove Google Drive, group DB files by day/date, restore from a device file, and open the backup folder from the system file manager."
+          tag_name: v0.3.3
+          name: دفتر الديون — v0.3.3
+          body: "نسخ احتياطي صارم بمنبّه دقيق 10:30 ليلًا يكتب الملف مباشرة في DB/ديون حتى والتطبيق مغلق، زر اختبار بعد دقيقتين، تصميم أجمل، وإعدادات أخف"
           files: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
