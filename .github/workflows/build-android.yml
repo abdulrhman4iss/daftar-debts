@@ -669,7 +669,13 @@ jobs:
                       count=1,
                   )
           p.write_text(t)
-          print('compileSdk/targetSdk set to 36; release lint disabled')
+          # AGP 9 new DSL breaks the classic build.gradle.kts syntax; opt out.
+          gp = pathlib.Path('android/gradle.properties')
+          gt = gp.read_text() if gp.exists() else ''
+          if 'android.newDsl' not in gt:
+              gt += '\nandroid.newDsl=false\n'
+              gp.write_text(gt)
+          print('compileSdk/targetSdk set to 36; release lint disabled; newDsl off')
           PY
           grep -E 'compileSdk|targetSdk|checkReleaseBuilds|abortOnError' android/app/build.gradle.kts
       - name: Get packages
