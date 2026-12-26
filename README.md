@@ -95,9 +95,15 @@ dependencies:
   open_filex: ^4.5.0
 ```
 
+## 📥 التنزيل
+
+أحدث نسخة منشورة: **v0.4.1**
+
+https://github.com/abdulrhman4iss/daftar-debts/releases/download/v0.4.1/app-arm64-v8a-release.apk
+
 ## 📌 الحالة
 
-🚧 تم إنشاء المشروع وتحديد الفكرة والميزات والـ packages — التطوير قريبًا إن شاء الله.
+✅ منشور ويعمل بدون إنترنت، مع نسخ احتياطي تلقائي يوميًا 10:30 ليلًا على الجهاز.
 
 ---
 
